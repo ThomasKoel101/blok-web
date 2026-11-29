@@ -148,3 +148,15 @@ test('CSV-export escapet netjes', () => {
   assert.match(csv, /"lekker\nzuur"/);
   assert.match(csv, /bubbles/);
 });
+
+test('badges tonen voortgang', () => {
+  const j = mk('kimchi');
+  for (let i = 1; i <= 6; i++) j.burps.push(new Date(t0 + i * 12 * HOUR).toISOString());
+  const b = Object.fromEntries(earnedBadges([j], TEMPLATES, t0 + 3 * DAY + HOUR).map((x) => [x.id, x]));
+  assert.equal(b.burps50.value, 6);
+  assert.equal(b.burps50.goal, 50);
+  assert.equal(b.burps50.earned, false);
+  assert.equal(b.firstJar.earned, true);
+  assert.equal(b.world.missing.length, 4);
+  assert.ok(b.streak7.value >= 3 && b.streak7.value < 7);
+});

@@ -679,8 +679,30 @@ function viewDex(now) {
     ${state.jars.some((j) => j.recipe) ? `<h2>✨ ${t('dexOwn')}</h2><nav class="panel list">${state.jars.filter((j) => j.recipe).map((j) => `<a class="list-row" href="#/jar/${j.id}">${character('custom', j.harvestedAt ? 'proud' : 'happy', { size: 44, avatar: j.avatar })}<span class="list-main"><span class="list-title">${esc(j.name)}</span><span class="list-sub">${esc(j.recipe.items.map((i) => tl(i.name)).join(' + '))}</span></span><span class="chev" aria-hidden="true">›</span></a>`).join('')}</nav>` : ''}
     <h2>${t('badgesTitle')}</h2>
     ${streak ? `<p class="note">🔥 ${t('streak', { n: streak })}</p>` : ''}
-    <ul class="panel list badge-list">${badges.map((bd) => `<li class="list-row static${bd.earned ? ' earned' : ' dim'}"><span class="list-icon badge-tile" aria-hidden="true">${bd.icon}</span><span class="list-main"><span class="list-title">${t(`badge_${bd.id}`)}</span><span class="list-sub">${t(`badge_${bd.id}_d`)}</span></span><span class="badge-state">${bd.earned ? '✓' : ''}</span><span class="sr">${bd.earned ? '✓' : '—'}</span></li>`).join('')}</ul>
+    <p class="field-hint">${t('badgesEarned', { n: badges.filter((b) => b.earned).length, total: badges.length })}</p>
+    <ul class="panel list badge-list">${badgeOrder(badges).map(badgeRow).join('')}</ul>
     <nav class="panel list"><a class="list-row" href="#/archive"><span class="list-icon" aria-hidden="true">📦</span><span class="list-main"><span class="list-title">${t('archiveTitle')}</span></span><span class="chev" aria-hidden="true">›</span></a></nav>`;
+}
+
+// Badges: eerst die je bijna hebt, dan de rest, behaalde onderaan.
+const badgeOrder = (list) => [...list].sort((a, b) => (a.earned - b.earned) || (b.pct - a.pct));
+
+function badgeRow(bd) {
+  const left = bd.goal - bd.value;
+  const hint = bd.earned ? t('badgeDone')
+    : bd.goal === 1 ? ''
+    : bd.missing ? t('badgeLeftWorld', { list: bd.missing.map((c) => t(`continent_${c}`)).join(', ') })
+    : bd.unit === 'days' ? t('badgeLeftDays', { n: left })
+    : t('badgeLeft', { n: left });
+  return `<li class="list-row static badge-row${bd.earned ? ' earned' : ''}">
+    <span class="list-icon badge-tile" aria-hidden="true">${bd.icon}</span>
+    <span class="list-main">
+      <span class="badge-head"><span class="list-title">${t(`badge_${bd.id}`)}</span><span class="badge-count">${bd.earned ? '✓' : `${bd.value} / ${bd.goal}`}</span></span>
+      <span class="list-sub">${t(`badge_${bd.id}_d`)}</span>
+      <span class="badge-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${bd.goal}" aria-valuenow="${bd.value}" aria-label="${t(`badge_${bd.id}`)}"><span style="width:${bd.pct * 100}%"></span></span>
+      ${hint ? `<span class="badge-hint">${!bd.earned && bd.pct >= 0.75 ? `${t('badgeAlmost')} ` : ''}${hint}</span>` : ''}
+    </span>
+  </li>`;
 }
 
 // ---------- Archief (F9, scenario 6) ----------

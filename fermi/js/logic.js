@@ -367,15 +367,17 @@ export function burpStreak(jars, now = Date.now()) {
   return streak;
 }
 
+// Elke badge heeft een doel (goal) en een huidige stand (value), zodat je de voortgang ziet.
+export const WORLD = ['europe', 'asia', 'africa', 'americas'];
 export const BADGES = [
-  { id: 'firstJar', icon: '🫙', test: (s) => s.jars.length >= 1 },
-  { id: 'firstHarvest', icon: '🧺', test: (s) => s.harvested >= 1 },
-  { id: 'streak7', icon: '🔥', test: (s) => s.streak >= 7 },
-  { id: 'burps50', icon: '💨', test: (s) => s.burps >= 50 },
-  { id: 'collector5', icon: '📚', test: (s) => s.dex.size >= 5 },
-  { id: 'secondPhase', icon: '🍾', test: (s) => s.jars.some((j) => (j.history || []).length > 0) },
-  { id: 'patient', icon: '🧘', test: (s) => s.jars.some((j) => j.long && j.harvestedAt) },
-  { id: 'world', icon: '🌍', test: (s) => ['europe', 'asia', 'africa', 'americas'].every((c) => s.continents.has(c)) },
+  { id: 'firstJar', icon: '🫙', goal: 1, value: (s) => s.jars.length },
+  { id: 'firstHarvest', icon: '🧺', goal: 1, value: (s) => s.harvested },
+  { id: 'streak7', icon: '🔥', goal: 7, unit: 'days', value: (s) => s.streak },
+  { id: 'burps50', icon: '💨', goal: 50, value: (s) => s.burps },
+  { id: 'collector5', icon: '📚', goal: 5, value: (s) => s.dex.size },
+  { id: 'secondPhase', icon: '🍾', goal: 1, value: (s) => s.jars.filter((j) => (j.history || []).length > 0).length },
+  { id: 'patient', icon: '🧘', goal: 1, value: (s) => s.jars.filter((j) => j.long && j.harvestedAt).length },
+  { id: 'world', icon: '🌍', goal: WORLD.length, value: (s) => WORLD.filter((c) => s.continents.has(c)).length, missing: (s) => WORLD.filter((c) => !s.continents.has(c)) },
 ];
 
 export function badgeStats(jars, templates, now = Date.now()) {
@@ -394,7 +396,10 @@ export function badgeStats(jars, templates, now = Date.now()) {
 
 export function earnedBadges(jars, templates, now = Date.now()) {
   const s = badgeStats(jars, templates, now);
-  return BADGES.map((b) => ({ ...b, earned: b.test(s) }));
+  return BADGES.map((b) => {
+    const value = b.value(s);
+    return { ...b, value: Math.min(value, b.goal), earned: value >= b.goal, pct: Math.min(1, value / b.goal), missing: b.missing ? b.missing(s) : null };
+  });
 }
 
 // ---- N5: CSV-export ----
