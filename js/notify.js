@@ -2,7 +2,8 @@
 // - Terwijl de app open is (of op de achtergrond draait) controleert een timer elke minuut.
 // - Waar de browser Notification Triggers ondersteunt, worden toekomstige meldingen
 //   vooraf ingepland zodat ze ook komen als de app dicht is.
-import { dueNotifications, burpState, tasteState, isQuiet, HOUR } from './logic.js';
+import { dueNotifications, burpState, tasteState, isQuiet, starterPeak, HOUR } from './logic.js';
+import { currentStep, foldState } from './sourdough.js';
 import { t } from './i18n.js';
 
 export const supported = () => 'Notification' in window;
@@ -53,6 +54,12 @@ export function tick(state, now = Date.now()) {
     changed = true;
     show('Fermi', options(n.jar, n.task.type, n.urgent));
   }
+  for (const n of sourdoughNotifications(state, now)) {
+    if (state.notified[n.key]) continue;
+    state.notified[n.key] = now;
+    changed = true;
+    show('Fermi', { body: n.body, tag: n.tag, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', requireInteraction: n.urgent, data: { jarId: n.jarId, type: 'bake' } });
+  }
   for (const [k, at] of Object.entries(state.notified)) if (now - at > 21 * 24 * HOUR) { delete state.notified[k]; changed = true; }
   return changed;
 }
@@ -85,4 +92,21 @@ export async function scheduleAhead(state, now = Date.now()) {
 
 export function test() {
   show('Fermi', { body: '🫙 ' + t('notifOn'), icon: 'icons/icon-192.png', tag: 'test' });
+}
+
+// Zuurdesem (Z27/Z28): piek (respecteert stil-uur), bakstappen en folds (ook in stil-uur: je hebt een bakplan gestart).
+export function sourdoughNotifications(state, now = Date.now()) {
+  const out = [];
+  const quiet = isQuiet(new Date(now), state.settings.quietStart, state.settings.quietEnd);
+  for (const jar of state.jars) {
+    if (!jar.starter || jar.starterUse !== 'bake' || jar.status !== 'active') continue;
+    const peak = starterPeak(jar, now);
+    if (peak?.now && !quiet && !jar.bake) out.push({ key: `${jar.id}:peak:${peak.from}`, tag: `${jar.id}:peak`, jarId: jar.id, body: t('notif_peak', { name: jar.name }) });
+    const cur = jar.bake && currentStep(jar.bake, now);
+    if (!cur) continue;
+    if (cur.due) out.push({ key: `${jar.id}:bake:${cur.step.key}:${Math.round(cur.step.at / 60000)}`, tag: `${jar.id}:bake`, jarId: jar.id, urgent: true, body: t('notif_bake', { step: t(`step_${cur.step.key}`) }) });
+    const fold = cur.step.key === 'bulk' && cur.due ? foldState(cur.step, now) : null;
+    if (fold?.due) out.push({ key: `${jar.id}:fold:${fold.done}:${Math.round(cur.step.at / 60000)}`, tag: `${jar.id}:fold`, jarId: jar.id, urgent: true, body: t('notif_fold', { n: fold.done + 1 }) });
+  }
+  return out;
 }

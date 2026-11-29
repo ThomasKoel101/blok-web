@@ -128,11 +128,21 @@ export function lastTaste(jar) {
 export const starterFeedH = (jar) => (jar.location === 'fridge' ? jar.feedFridgeH || 7 * 24 : jar.feedCounterH || 24);
 
 // Piek na het voeden (zuurdesem 4 tot 8 uur, ginger bug 2 tot 6 uur): het moment om te bakken of te brouwen.
+// Zuurdesem: piekvenster per voedverhouding bij 24 °C (richtwaarden); kouder is trager.
+export const RATIO_PEAK_H = { '1:1:1': [4, 6], '1:2:2': [6, 8], '1:5:5': [10, 12] };
+export function ratioPeakH(ratio, tempC = 24) {
+  const [a, b] = RATIO_PEAK_H[ratio] || RATIO_PEAK_H['1:2:2'];
+  const t = Number(tempC);
+  const f = Number.isFinite(t) && tempC !== '' && tempC !== null ? Math.pow(2, (24 - clamp(t, 12, 32)) / 10) : 1;
+  return [a * f, b * f];
+}
+
 export function starterPeak(jar, now = Date.now()) {
   if (!jar.starter || jar.location === 'fridge' || !jar.burps.length) return null;
   const last = ts(jar.burps[jar.burps.length - 1]);
   if (jar.movedAt && ts(jar.movedAt) > last) return null;
-  const [a, b] = jar.peakH || [4, 8];
+  const feed = jar.feeds?.length ? jar.feeds[jar.feeds.length - 1] : null;
+  const [a, b] = feed && ts(feed.at) === last ? ratioPeakH(feed.ratio, feed.temp) : jar.peakH || [4, 8];
   const from = last + a * HOUR;
   const to = last + b * HOUR;
   return { from, to, now: now >= from && now <= to, soon: now < from };

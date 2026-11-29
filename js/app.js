@@ -1,6 +1,6 @@
 import { TEMPLATES, CONTINENTS, KINDS, SPEEDS, speedOf, suggestName } from './templates.js';
 import {
-  HOUR, DAY, starterPeak, starterFeedH, jarFromTemplate, saltGrams, saltWarning, progress, burpState, mood, bloat, tasks, today,
+  HOUR, DAY, starterPeak, starterFeedH, ratioPeakH, jarFromTemplate, saltGrams, saltWarning, progress, burpState, mood, bloat, tasks, today,
   tempFactor, harvest, startNextPhase, templateFromJar, fermidex, earnedBadges, burpStreak, toCSV,
 } from './logic.js';
 import { character } from './characters.js';
@@ -11,6 +11,7 @@ import {
 } from './ingredients.js';
 import { load, save, normalize } from './store.js';
 import * as notify from './notify.js';
+import { RATIOS, feedAmounts, feedPhase, risePct, planBake, completeStep, extendStep, currentStep, foldState } from './sourdough.js';
 
 let state = load();
 setLang(state.settings.lang);
@@ -63,10 +64,10 @@ function commit(fn, { rerender = true } = {}) {
   if (rerender) render();
 }
 
-function updateJar(id, fn) {
+function updateJar(id, fn, opts) {
   commit((s) => {
     s.jars = s.jars.map((j) => (j.id === id ? fn(j) : j));
-  });
+  }, opts);
 }
 
 // ---------- Router ----------
@@ -76,7 +77,7 @@ function route() {
   return { parts: path.split('/').filter(Boolean), q: new URLSearchParams(query || '') };
 }
 
-const isFormView = () => (route().parts[0] === 'new' && route().parts[1]) || route().parts[0] === 'custom';
+const isFormView = () => (route().parts[0] === 'new' && route().parts[1]) || ['custom', 'measure'].includes(route().parts[0]) || (route().parts[0] === 'bake' && route().parts[1] !== 'run');
 
 function render() {
   const { parts, q } = route();
@@ -92,6 +93,8 @@ function render() {
     archive: () => viewArchive(),
     safety: () => viewSafety(q),
     more: () => viewMore(),
+    measure: () => viewMeasure(parts[1]),
+    bake: () => (parts[1] === 'run' ? viewBakeRun(now) : viewBakePlan(now)),
   };
   // Deeplink (ook bruikbaar voor een QR-sticker op het potje): #/jar/<id>?do=burp
   if (parts[0] === 'jar' && q.get('do') === 'burp' && jarById(parts[1])) {
@@ -101,7 +104,7 @@ function render() {
   }
   main.innerHTML = (views[parts[0]] || views.today)();
   document.querySelectorAll('.tabbar a').forEach((a) => {
-    const active = a.dataset.tab === (parts[0] === 'jar' ? 'shelf' : parts[0] === 'custom' ? 'new' : parts[0] || 'today');
+    const active = a.dataset.tab === (['jar', 'measure', 'bake'].includes(parts[0]) ? 'shelf' : parts[0] === 'custom' ? 'new' : parts[0] || 'today');
     a.classList.toggle('active', active);
     a.setAttribute('aria-current', active ? 'page' : 'false');
   });
@@ -109,6 +112,9 @@ function render() {
   if (parts[0] === 'new' && parts[1]) bindNewForm();
   if (parts[0] === 'new' && !parts[1]) bindPick();
   if (parts[0] === 'custom') bindCustom();
+  if (parts[0] === 'measure') bindMeasure();
+  if (parts[0] === 'bake' && parts[1] !== 'run') bindBakePlan();
+  if (parts[0] !== 'measure') stopCamera();
 }
 
 // ---------- Kleine bouwstenen ----------
@@ -165,7 +171,7 @@ function viewToday(now) {
     if (ts.some((x) => x.type === 'harvest' || x.type === 'overdue')) list.push({ type: 'harvest', primary: !care });
     if (ts.some((x) => x.type === 'taste' || x.type === 'overdue')) list.push({ type: 'taste', primary: !list.length });
     return list.slice(0, 2).map((x) => {
-      if (CARE.includes(x.type)) return `<button class="btn primary" data-action="burp" data-id="${jar.id}">${careIcon(x.type)} ${verb(x.type)}</button>`;
+      if (CARE.includes(x.type)) return `<button class="btn primary" data-action="${isSD(jar) ? 'sd-feed' : 'burp'}" data-id="${jar.id}">${careIcon(x.type)} ${verb(x.type)}</button>`;
       return `<button class="btn${x.primary ? ' primary' : ''}" data-action="${x.type}" data-id="${jar.id}">${x.type === 'taste' ? '🥄' : '🧺'} ${t(x.type === 'taste' ? 'doTaste' : 'doHarvest')}</button>`;
     }).join('');
   };
@@ -192,6 +198,11 @@ function viewToday(now) {
       <div class="stat"><span class="stat-label">${t('sumCalm')}</span><span class="stat-value big">${calm.length}</span></div>
     </div>
     ${streak >= 2 ? `<p class="note">🔥 ${t('streak', { n: streak })}</p>` : ''}
+    ${(() => {
+      const bj = state.jars.find((j) => j.bake);
+      const cur = bj && currentStep(bj.bake, now);
+      return bj ? `<a class="panel bake-banner" href="#/bake/run"><span class="list-icon" aria-hidden="true">🍞</span><span class="list-main"><span class="list-title">${t('b_section')}: ${cur ? t(`step_${cur.step.key}`) : t('bm_finished')}</span><span class="list-sub">${cur ? fmtWhen(cur.step.at, now) : ''}</span></span><span class="chev" aria-hidden="true">›</span></a>` : '';
+    })()}
     ${urgent.length ? `<h2>${t('todayNeeds')}</h2><div class="card-stack">${urgent.map(card).join('')}</div>`
       : `<section class="panel all-good">${character('sun', 'proud', { size: 80 })}<p>${t('todayAllGood')}</p></section>`}
     ${later.length ? `<h2>${t('todayLater')}</h2><nav class="panel list">${later.map(listRow).join('')}</nav>` : ''}
@@ -335,6 +346,7 @@ const field = (label, input, unit = '', hint = '') => `<label class="field"><spa
 function viewNewDetails(tplId, q, now) {
   const tpl = tplById(tplId);
   if (!tpl) return viewNewPick(new URLSearchParams());
+  if (tplId === 'sourdough' && activeStarter() && !q.get('force')) return viewHaveStarter(activeStarter());
   const src = q.get('from') ? jarById(q.get('from')) : null;
   const taken = state.jars.map((j) => j.name);
   const short = tpl.maxH < 48;
@@ -410,6 +422,7 @@ function viewNewDetails(tplId, q, now) {
 
 function bindNewForm() {
   const form = document.getElementById('new-form');
+  if (!form) return;
   const tpl = tplById(form.dataset.tpl);
   const unit = Number(form.dataset.unit);
   const num = (x) => (x === '' || x === undefined ? null : Number(x));
@@ -450,7 +463,11 @@ function bindNewForm() {
       photo,
     });
     jar.log.push({ id: uid('e'), at: jar.startedAt, kind: 'event', event: 'created' });
-    commit((s) => { s.jars.push(jar); }, { rerender: false });
+    commit((s) => {
+      // Z40: een nieuwe zuurdesemstarter vervangt de oude (die gaat naar het archief).
+      if (isSD(jar)) s.jars = s.jars.map((j) => (j.status === 'active' && isSD(j) ? { ...j, status: 'done', harvestedAt: nowISO(), bake: null } : j));
+      s.jars.push(jar);
+    }, { rerender: false });
     location.hash = `#/jar/${jar.id}`;
   });
 }
@@ -545,13 +562,13 @@ function starterControls(jar, now) {
       <button type="button" class="${fridge ? 'on' : ''}" aria-pressed="${fridge}" data-action="set-location" data-loc="fridge" data-id="${jar.id}">❄️ ${t('loc_fridge')}</button>
     </div>
     <p class="field-hint">${fridge ? t(sk(jar, 'starterFridgeText'), { every: every(jar.feedFridgeH || 168) }) : t('starterCounterText', { every: every(jar.feedCounterH || 24) })}</p>
-    ${peak && (peak.now || peak.soon) ? `<p class="note">${brew(jar) ? '🫧' : '🍞'} ${t(sk(jar, 'peakAt'), { from: fmtTime(peak.from), to: fmtTime(peak.to) })}</p>` : ''}
+    ${!isSD(jar) && peak && (peak.now || peak.soon) ? `<p class="note">${brew(jar) ? '🫧' : '🍞'} ${t(sk(jar, 'peakAt'), { from: fmtTime(peak.from), to: fmtTime(peak.to) })}</p>` : ''}
   </section>
   <div class="action-pair">
     ${fridge
       ? `<button class="btn primary big wide" data-action="set-location" data-loc="counter" data-id="${jar.id}">🌡️ ${t(sk(jar, 'fromFridge'))}</button>`
-      : `<button class="btn big" data-action="set-location" data-loc="fridge" data-id="${jar.id}">❄️ ${t('toFridge')}</button>
-         <button class="btn big${peak?.now ? ' primary' : ''}" data-action="baked" data-id="${jar.id}">${brew(jar) ? '🍾' : '🍞'} ${t(sk(jar, 'baked'))}</button>`}
+      : `<button class="btn big${isSD(jar) ? ' wide' : ''}" data-action="set-location" data-loc="fridge" data-id="${jar.id}">❄️ ${t('toFridge')}</button>
+         ${isSD(jar) ? '' : `<button class="btn big${peak?.now ? ' primary' : ''}" data-action="baked" data-id="${jar.id}">${brew(jar) ? '🍾' : '🍞'} ${t(sk(jar, 'baked'))}</button>`}`}
   </div>`;
 }
 
@@ -584,7 +601,7 @@ function viewJar(id, now) {
     ${active ? `
       ${jar.starter && p.stage !== 'active' ? '' : progressPanel(jar, now)}
       ${jar.action !== 'none' && b ? `<section class="panel care${b.due ? ' due' : ''}${ts.some((x) => x.urgent) ? ' urgent' : ''}">
-        <button class="btn huge${jar.starter && !b.due ? '' : ' primary'}" data-action="burp" data-id="${jar.id}">${careIcon(jar.action)} ${verb(jar.action)}</button>
+        <button class="btn huge${jar.starter && !b.due ? '' : ' primary'}" data-action="${isSD(jar) ? 'sd-feed' : 'burp'}" data-id="${jar.id}">${careIcon(jar.action)} ${verb(jar.action)}</button>
         <div class="stat-row two">
           <div class="stat"><span class="stat-label">${t('lastLabel')}</span><span class="stat-value">${lastCare ? fmtWhen(lastCare, now) : t('notYet')}</span></div>
           ${b.due
@@ -593,7 +610,7 @@ function viewJar(id, now) {
         </div>
         ${ts.some((x) => x.pressure) ? `<p class="note warn" role="alert">⚠️ ${t('pressureWarn')}</p>` : ''}
       </section>` : ''}
-      ${jar.starter ? starterControls(jar, now) : `<div class="action-pair">
+      ${isSD(jar) ? sourdoughPanels(jar, now) : jar.starter ? starterControls(jar, now) : `<div class="action-pair">
         <button class="btn big${p.stage !== 'active' ? ' primary' : ''}" data-action="taste" data-id="${jar.id}">🥄 ${t('doTaste')}</button>
         <button class="btn big${['harvestReady', 'overdue'].includes(p.stage) ? ' primary' : ''}" data-action="harvest" data-id="${jar.id}">🧺 ${t('doHarvest')}</button>
       </div>`}
@@ -1077,6 +1094,433 @@ function recipeCard(jar) {
   </section>`;
 }
 
+// ---------- Zuurdesem: voeden, piek, foto meten, bakplanner en bakmodus (Z1–Z40) ----------
+
+const isSD = (jar) => !!jar?.starter && jar.starterUse === 'bake';
+const activeStarter = () => state.jars.find((j) => j.status === 'active' && isSD(j));
+const lastFeed = (jar) => {
+  const f = jar.feeds?.length ? jar.feeds[jar.feeds.length - 1] : null;
+  const lastBurp = jar.burps.length ? jar.burps[jar.burps.length - 1] : null;
+  return f && f.at === lastBurp ? f : null;
+};
+const ratioKey = (r) => r.replaceAll(':', '');
+const pad = (n) => String(n).padStart(2, '0');
+function fmtCountdown(ms) {
+  const s = Math.max(0, Math.round(ms / 1000));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  return h ? `${h}:${pad(m)}:${pad(s % 60)}` : `${pad(m)}:${pad(s % 60)}`;
+}
+const countdown = (at) => `<span class="countdown" data-countdown="${at}">${fmtCountdown(at - Date.now())}</span>`;
+
+// Status na de laatste voeding (Z7) + rijzing (Z8) + bakken (Z16).
+function sourdoughPanels(jar, now) {
+  const feed = lastFeed(jar);
+  const fridge = jar.location === 'fridge';
+  const rise = jar.rise && feed && jar.rise.feedAt === feed.at ? jar.rise : null;
+  const lastPct = rise?.points?.length ? rise.points[rise.points.length - 1].pct : null;
+  let status = `<p class="field-hint">${t('sd_noFeed')}</p>`;
+  if (feed && !fridge) {
+    const ph = feedPhase(Date.parse(feed.at), feed.ratio, feed.temp, now);
+    const fromP = ((ph.from - Date.parse(feed.at)) / (ph.end - Date.parse(feed.at))) * 100;
+    const toP = ((ph.to - Date.parse(feed.at)) / (ph.end - Date.parse(feed.at))) * 100;
+    const msg = ph.phase === 'rising' ? t('sd_peakIn', { t: fmtDuration((ph.from - now) / HOUR) }) : ph.phase === 'peak' ? t('sd_peakNow') : t('sd_peakPast', { t: fmtTime(ph.to) });
+    status = `<div class="progress-head"><p><span class="big-num small">${t(`phase_${ph.phase}`)}</span></p><span class="pill soft">${feed.ratio} · ${feed.temp} °C</span></div>
+      <div class="sd-timeline" role="img" aria-label="${esc(msg)}">
+        <div class="sd-zone rising" style="width:${fromP}%"></div><div class="sd-zone peak" style="left:${fromP}%;width:${toP - fromP}%"></div><div class="sd-zone falling" style="left:${toP}%"></div>
+        <div class="sd-now" style="left:${ph.pct * 100}%"></div>
+      </div>
+      <div class="milestones">
+        <span><b>${t('sd_fed')}</b>${fmtTime(Date.parse(feed.at))}</span>
+        <span><b>${t('phase_peak')}</b>${fmtTime(ph.from)}–${fmtTime(ph.to)}</span>
+        <span><b>${t('phase_falling')}</b>${fmtWhen(ph.to, now)}</span>
+      </div>
+      <p class="note${ph.phase === 'peak' ? ' good' : ''}">${ph.phase === 'peak' ? '🍞' : ph.phase === 'rising' ? '⏳' : '📉'} ${msg}</p>`;
+  }
+  const measure = feed && !fridge ? `<div class="sd-rise">
+      ${rise?.photo ? `<img class="sd-thumb" src="${rise.peakPhoto || rise.photo}" alt="">` : ''}
+      <div class="sd-rise-main">
+        <span class="stat-label">${t('sd_riseLabel')}</span>
+        <span class="big-num small">${lastPct === null ? '—' : t('sd_risen', { p: lastPct })}</span>
+        ${lastPct !== null && lastPct >= 100 ? `<span class="pill stage-established">${t('sd_doubled')}</span>` : ''}
+      </div>
+      <a class="btn" href="#/measure/${jar.id}">📷 ${t(rise ? 'sd_measurePoint' : 'sd_measureStart')}</a>
+    </div>
+    ${rise ? '' : `<p class="field-hint">${t('sd_measureHint')}</p>`}` : '';
+  const bake = jar.bake ? (() => {
+    const cur = currentStep(jar.bake, now);
+    return `<p class="note good">⏱️ ${cur ? t('b_running', { step: t(`step_${cur.step.key}`), t: fmtWhen(cur.step.at, now) }) : t('bm_finished')}</p>
+      <a class="btn primary big" href="#/bake/run">${t('b_open')}</a>`;
+  })() : `<p class="field-hint">${t('b_sectionText')}</p><a class="btn primary big" href="#/bake">🍞 ${t('b_planBtn')}</a>`;
+  return `<section class="panel"><h2 class="panel-title">🫧 ${t('sd_statusTitle')}</h2>${status}${measure}</section>
+    ${starterControls(jar, now)}
+    <section class="panel"><h2 class="panel-title">🍞 ${t('b_section')}</h2>${bake}</section>`;
+}
+
+// Z1/Z2/Z6: voeden met verhouding, calculator en voorspelde piek.
+function dialogFeed(jar) {
+  const prev = jar.feeds?.length ? jar.feeds[jar.feeds.length - 1] : null;
+  const ratio0 = prev?.ratio || '1:2:2';
+  const total0 = prev?.total || 150;
+  const temp0 = prev?.temp ?? jar.ambientTemp ?? 22;
+  openModal(`${modalHead('🥣', t('sd_feedTitle'), esc(jar.name))}
+    <div class="segmented three" role="radiogroup" aria-label="${t('sd_ratio')}">${RATIOS.map((r) => `<label class="${r === ratio0 ? 'on' : ''}"><input type="radio" name="ratio" value="${r}"${r === ratio0 ? ' checked' : ''}>${r}</label>`).join('')}</div>
+    <p class="field-hint" id="fd-hint"></p>
+    <div class="field-grid">
+      ${field(t('sd_total'), `<input type="number" name="total" min="20" step="10" value="${total0}" inputmode="numeric">`, 'g')}
+      ${field(t('sd_kitchenTemp'), `<input type="number" name="temp" min="12" max="32" step="0.5" value="${temp0}" inputmode="decimal">`, '°C')}
+    </div>
+    <div class="salt-result"><span class="salt-sub" id="fd-amounts"></span><span class="salt-big small" id="fd-peak"></span></div>
+    <div class="modal-actions"><button class="btn primary big" value="ok">🥣 ${t('sd_fed')}</button></div>`,
+  (form) => {
+    const f = form.elements;
+    const at = nowISO();
+    const feed = { at, ratio: f.ratio.value, total: Number(f.total.value) || 150, temp: Number(f.temp.value) || 22 };
+    updateJar(jar.id, (j) => ({ ...j, burps: [...j.burps, at], feeds: [...(j.feeds || []).slice(-60), feed], ambientTemp: feed.temp, rise: null, riseHistory: archiveRise(j) }));
+    toast(`🥣 ${jar.name}: ${t('sd_fed')}`);
+  });
+  const form = modal.querySelector('form');
+  const update = () => {
+    const f = form.elements;
+    form.querySelectorAll('.segmented label').forEach((l) => l.classList.toggle('on', l.querySelector('input').checked));
+    const a = feedAmounts(f.ratio.value, f.total.value);
+    document.getElementById('fd-amounts').textContent = t('sd_amounts', { s: a.starter, f: a.flour, w: a.water });
+    const [pa, pb] = ratioPeakH(f.ratio.value, f.temp.value);
+    const n = Date.now();
+    document.getElementById('fd-peak').textContent = `${t('sd_peakPredict')}: ${fmtTime(n + pa * HOUR)}–${fmtTime(n + pb * HOUR)}`;
+    document.getElementById('fd-hint').textContent = t(`sd_ratioHint_${ratioKey(f.ratio.value)}`);
+  };
+  form.addEventListener('input', update);
+  update();
+}
+
+// Z8h: alleen de start- en piekfoto van de laatste paar voedingen bewaren.
+function archiveRise(j) {
+  const hist = [...(j.riseHistory || [])];
+  if (j.rise?.points?.length) {
+    const peak = j.rise.points.reduce((a, b) => (b.pct > a.pct ? b : a));
+    hist.push({ feedAt: j.rise.feedAt, maxPct: peak.pct, peakAt: peak.at, photo: j.rise.photo, peakPhoto: j.rise.peakPhoto });
+  }
+  return hist.slice(-20).map((h, i, arr) => (i < arr.length - 3 ? { ...h, photo: undefined, peakPhoto: undefined } : h));
+}
+
+// ---- Rijzing meten met foto (Z8a–c) ----
+let camStream = null;
+function stopCamera() { camStream?.getTracks().forEach((tr) => tr.stop()); camStream = null; }
+
+function viewMeasure(id) {
+  const jar = jarById(id);
+  const feed = jar && lastFeed(jar);
+  if (!jar || !feed) return `${header(t('m_title'), jar ? `#/jar/${jar.id}` : '#/shelf')}<p class="note">${t('m_startFirst')}</p>`;
+  const rise = jar.rise && jar.rise.feedAt === feed.at ? jar.rise : null;
+  return `${header(t('m_title'), `#/jar/${jar.id}`)}
+    <p class="eyebrow">${esc(jar.name)} · ${t(rise ? 'sd_measurePoint' : 'sd_measureStart')}</p>
+    <section class="panel" id="measure" data-id="${jar.id}" data-mode="${rise ? 'point' : 'start'}">
+      <div class="cam-frame" id="cam-frame">
+        <video id="cam-video" playsinline muted hidden></video>
+        ${rise?.photo ? `<img id="cam-ghost" class="cam-ghost" src="${rise.photo}" alt="" hidden>` : ''}
+        <div class="cam-empty" id="cam-empty">📷</div>
+      </div>
+      <p class="field-hint" id="cam-hint">${rise ? t('m_ghost') : t('m_tipBand')}</p>
+      <div class="action-pair">
+        <button type="button" class="btn primary big" data-action="cam-open" id="cam-btn">${t('m_camera')}</button>
+        <label class="btn big">${t('m_upload')}<input type="file" accept="image/*" id="cam-file" class="sr"></label>
+      </div>
+    </section>`;
+}
+
+// Foto bijsnijden naar 3:4 (zelfde kader als het spookbeeld), max 480 px breed.
+function cropToFrame(source, sw, sh) {
+  const ratio = 3 / 4;
+  let w = sw;
+  let h = sw / ratio;
+  if (h > sh) { h = sh; w = sh * ratio; }
+  const c = document.createElement('canvas');
+  c.width = 480;
+  c.height = 640;
+  c.getContext('2d').drawImage(source, (sw - w) / 2, (sh - h) / 2, w, h, 0, 0, 480, 640);
+  return c.toDataURL('image/jpeg', 0.65);
+}
+
+function bindMeasure() {
+  const box = document.getElementById('measure');
+  if (!box) return;
+  const file = document.getElementById('cam-file');
+  file.addEventListener('change', () => {
+    const f = file.files[0];
+    if (!f) return;
+    const img = new Image();
+    const url = URL.createObjectURL(f);
+    img.onload = () => { URL.revokeObjectURL(url); markPhoto(cropToFrame(img, img.naturalWidth, img.naturalHeight)); };
+    img.src = url;
+  });
+}
+
+async function openCamera() {
+  const video = document.getElementById('cam-video');
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+    video.srcObject = camStream;
+    video.hidden = false;
+    await video.play();
+    document.getElementById('cam-empty').hidden = true;
+    const ghost = document.getElementById('cam-ghost');
+    if (ghost) ghost.hidden = false;
+    const btn = document.getElementById('cam-btn');
+    btn.textContent = t('m_capture');
+    btn.dataset.action = 'cam-capture';
+  } catch {
+    document.getElementById('cam-hint').textContent = t('m_noCamera');
+  }
+}
+
+function capturePhoto() {
+  const video = document.getElementById('cam-video');
+  const data = cropToFrame(video, video.videoWidth, video.videoHeight);
+  stopCamera();
+  markPhoto(data);
+}
+
+// Lijnen slepen: bodem (alleen bij de startfoto) en oppervlak.
+function markPhoto(data) {
+  const box = document.getElementById('measure');
+  const jar = jarById(box.dataset.id);
+  const mode = box.dataset.mode;
+  const rise = jar.rise;
+  const lines = { bottom: mode === 'start' ? 0.85 : rise.bottom, top: mode === 'start' ? 0.55 : Math.max(0.05, rise.start - 0.15) };
+  box.innerHTML = `<div class="mark-frame" id="mark-frame">
+      <img src="${data}" alt="" draggable="false">
+      <div class="mark-line bottom${mode === 'point' ? ' locked' : ''}" data-line="bottom"><span>${t('m_bottom')}</span></div>
+      ${mode === 'point' ? `<div class="mark-line start" style="top:${rise.start * 100}%"></div>` : ''}
+      <div class="mark-line top" data-line="top"><span>${t('m_surface')}</span></div>
+    </div>
+    <p class="field-hint">${t(mode === 'start' ? 'm_markStart' : 'm_markPoint')}</p>
+    ${mode === 'point' ? `<div class="salt-result center"><span class="salt-big" id="mark-pct"></span><span class="salt-sub">${t('sd_riseLabel')}</span></div>` : ''}
+    <div class="action-pair">
+      <a class="btn big" href="#/measure/${jar.id}">${t('m_retake')}</a>
+      <button type="button" class="btn primary big" id="mark-save">${t('m_save')}</button>
+    </div>`;
+  const frame = document.getElementById('mark-frame');
+  const place = () => {
+    frame.querySelector('[data-line=bottom]').style.top = `${lines.bottom * 100}%`;
+    frame.querySelector('[data-line=top]').style.top = `${lines.top * 100}%`;
+    const pctEl = document.getElementById('mark-pct');
+    if (pctEl) pctEl.textContent = t('sd_risen', { p: risePct(rise.bottom, rise.start, lines.top) ?? 0 });
+  };
+  let dragging = null;
+  const yOf = (e) => Math.min(0.98, Math.max(0.02, (e.clientY - frame.getBoundingClientRect().top) / frame.getBoundingClientRect().height));
+  frame.addEventListener('pointerdown', (e) => {
+    const y = yOf(e);
+    dragging = mode === 'point' || Math.abs(y - lines.top) < Math.abs(y - lines.bottom) ? 'top' : 'bottom';
+    lines[dragging] = y;
+    frame.setPointerCapture(e.pointerId);
+    place();
+  });
+  frame.addEventListener('pointermove', (e) => { if (dragging) { lines[dragging] = yOf(e); place(); } });
+  frame.addEventListener('pointerup', () => { dragging = null; });
+  frame.addEventListener('pointercancel', () => { dragging = null; });
+  frame.addEventListener('dragstart', (e) => e.preventDefault());
+  place();
+  document.getElementById('mark-save').addEventListener('click', () => {
+    const at = nowISO();
+    if (mode === 'start') {
+      if (lines.bottom <= lines.top) return toast(t('m_markStart'));
+      updateJar(jar.id, (j) => ({ ...j, rise: { feedAt: lastFeed(j).at, photo: data, bottom: lines.bottom, start: lines.top, points: [] } }), { rerender: false });
+    } else {
+      const pct = risePct(rise.bottom, rise.start, lines.top) ?? 0;
+      updateJar(jar.id, (j) => {
+        const best = j.rise.peakPct ?? -Infinity;
+        return { ...j, rise: { ...j.rise, points: [...j.rise.points, { at, top: lines.top, pct }], ...(pct > best ? { peakPct: pct, peakPhoto: data } : {}) } };
+      }, { rerender: false });
+      toast(`📏 ${t('sd_risen', { p: pct })}`);
+    }
+    location.hash = `#/jar/${jar.id}`;
+  });
+}
+
+// ---- Bakplanner (Z16–Z21) ----
+const bakeDraft = { targetAt: null, schedule: 'cold', loaves: 1, hydration: 75 };
+
+function defaultTarget(now) {
+  const d = new Date(now + 2 * 864e5);
+  d.setHours(10, 0, 0, 0);
+  return d.getTime();
+}
+
+function viewBakePlan(now) {
+  const jar = activeStarter();
+  if (!jar) return `${header(t('b_title'), '#/new')}<p class="note">${t('sd_noFeed')}</p><a class="btn primary big" href="#/new/sourdough">${t('create')}</a>`;
+  if (jar.bake) { setTimeout(() => { location.hash = '#/bake/run'; }); return ''; }
+  if (!bakeDraft.targetAt || bakeDraft.targetAt < now) bakeDraft.targetAt = defaultTarget(now);
+  bakeDraft.temp = bakeDraft.temp ?? jar.ambientTemp ?? 22;
+  return `${header(t('b_title'), `#/jar/${jar.id}`)}
+    <form id="bake-form" class="form create">
+      <section class="panel">
+        ${field(t('b_target'), `<input type="datetime-local" name="target" value="${toLocalInput(bakeDraft.targetAt)}" required>`)}
+        <div class="segmented" role="radiogroup" aria-label="${t('b_schedule')}">
+          ${['cold', 'same'].map((s) => `<label class="${bakeDraft.schedule === s ? 'on' : ''}"><input type="radio" name="schedule" value="${s}"${bakeDraft.schedule === s ? ' checked' : ''}>${t(s === 'cold' ? 'b_cold' : 'b_same')}</label>`).join('')}
+        </div>
+        <p class="field-hint" id="bk-schedule-hint"></p>
+        <div class="field-grid">
+          ${field(t('b_loaves'), `<input type="number" name="loaves" min="1" max="6" value="${bakeDraft.loaves}" inputmode="numeric">`)}
+          ${field(t('b_hydration'), `<input type="number" name="hydration" min="60" max="90" step="1" value="${bakeDraft.hydration}" inputmode="numeric">`, '%')}
+          ${field(t('sd_kitchenTemp'), `<input type="number" name="temp" min="14" max="32" step="0.5" value="${bakeDraft.temp}" inputmode="decimal">`, '°C')}
+        </div>
+        ${jar.location === 'fridge' ? `<p class="note">❄️ ${t('b_fromFridge')}</p>` : ''}
+      </section>
+      <div id="bake-preview"></div>
+      <div class="sticky-cta"><button class="btn primary big" type="submit">${t('b_start')}</button></div>
+    </form>`;
+}
+
+function stepAmounts(step) {
+  const a = step.amounts || {};
+  return t(`step_${step.key}_do`, { s: a.starter, f: a.flour, w: a.water, l: a.levain, salt: a.salt, ratio: a.ratio, keep: a.keep });
+}
+
+function planFromForm(form, jar, now) {
+  const f = form.elements;
+  bakeDraft.targetAt = f.target.value ? new Date(f.target.value).getTime() : bakeDraft.targetAt;
+  bakeDraft.schedule = f.schedule.value;
+  bakeDraft.loaves = Math.max(1, Math.min(6, Number(f.loaves.value) || 1));
+  bakeDraft.hydration = Math.max(60, Math.min(90, Number(f.hydration.value) || 75));
+  bakeDraft.temp = Number(f.temp.value) || 22;
+  return planBake({ ...bakeDraft, inFridge: jar.location === 'fridge', quietStart: state.settings.quietStart, quietEnd: state.settings.quietEnd, now });
+}
+
+function bindBakePlan() {
+  const form = document.getElementById('bake-form');
+  if (!form) return;
+  const jar = activeStarter();
+  const update = () => {
+    const now = Date.now();
+    const p = planFromForm(form, jar, now);
+    form.querySelectorAll('.segmented label').forEach((l) => l.classList.toggle('on', l.querySelector('input').checked));
+    document.getElementById('bk-schedule-hint').textContent = t(p.schedule === 'cold' ? 'b_coldHint' : 'b_sameHint');
+    const r = p.recipe;
+    document.getElementById('bake-preview').innerHTML = `
+      ${p.ok ? '' : `<p class="note warn">⚠️ ${t('b_tooEarly', { t: fmtWhen(p.earliestTarget, now) })} <button type="button" class="btn small" data-action="bake-earliest" data-at="${p.earliestTarget}">${t('b_useEarliest', { t: fmtWhen(p.earliestTarget, now) })}</button></p>`}
+      ${p.nights ? `<p class="note">🌙 ${t('b_nights', { n: p.nights })}</p>` : ''}
+      <section class="panel">
+        <div class="panel-head"><h2 class="panel-title">🍞 ${t('b_recipe')}</h2><span class="field-hint">${t('b_perLoaf', { g: 900 })}</span></div>
+        <div class="stat-row four">
+          <div class="stat"><span class="stat-label">${t('b_flour')}</span><span class="stat-value">${r.flour} g</span></div>
+          <div class="stat"><span class="stat-label">${t('b_water')}</span><span class="stat-value">${r.water} g</span></div>
+          <div class="stat"><span class="stat-label">${t('b_levain')}</span><span class="stat-value">${r.levain} g</span></div>
+          <div class="stat"><span class="stat-label">${t('b_salt')}</span><span class="stat-value">${r.salt} g</span></div>
+        </div>
+        <p class="field-hint">${t('b_levainBuild')} (${p.levain.ratio}): ${t('sd_amounts', { s: p.levain.starter, f: p.levain.flour, w: p.levain.water })}</p>
+      </section>
+      <h2>${t('b_steps')}</h2>
+      <ol class="panel list step-list">${p.steps.map((s) => `<li class="list-row static${s.parallel ? ' parallel' : ''}">
+        <span class="step-time"><b>${fmtTime(s.at)}</b><small>${fmtShortDate(s.at, now)}</small></span>
+        <span class="list-main"><span class="list-title">${s.night ? '🌙 ' : ''}${t(`step_${s.key}`)}</span><span class="list-sub">${s.durMin ? fmtDuration(s.durMin / 60) : ''}${s.folds ? ` · ${s.folds}× stretch & fold` : ''}</span></span>
+      </li>`).join('')}</ol>
+      <div class="cta-space"></div>`;
+    form.querySelector('[type=submit]').disabled = !p.ok;
+  };
+  form.addEventListener('input', update);
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const p = planFromForm(form, jar, Date.now());
+    if (!p.ok) return;
+    updateJar(jar.id, (j) => ({ ...j, bake: { ...p, startedAt: nowISO() } }), { rerender: false });
+    location.hash = '#/bake/run';
+  });
+  update();
+}
+
+// ---- Bakmodus (Z22–Z25) ----
+function viewBakeRun(now) {
+  const jar = state.jars.find((j) => j.bake);
+  if (!jar) { setTimeout(() => { location.hash = '#/bake'; }); return ''; }
+  const plan = jar.bake;
+  const cur = currentStep(plan, now);
+  if (!cur) {
+    return `${header(t('b_section'), `#/jar/${jar.id}`)}
+      <section class="panel bake-now center">${character('bread', 'proud', { size: 120, avatar: jar.avatar })}
+        <h2 class="panel-title">🍞 ${t('bm_finished')}</h2><p>${t('bm_finishedText')}</p>
+        <button class="btn primary big" data-action="bm-close" data-id="${jar.id}">${t('bm_close')}</button></section>`;
+  }
+  const s = cur.step;
+  const endAt = s.at + (s.durMin || 0) * 60e3;
+  const fold = s.key === 'bulk' && cur.due ? foldState(s, now) : null;
+  const clock = !cur.due
+    ? `<span class="stat-label">${t('bm_startsIn')}</span>${countdown(s.at)}`
+    : s.durMin ? `<span class="stat-label">${t('bm_running')}</span>${countdown(endAt)}` : `<span class="stat-label">${t('bm_now')}</span><span class="countdown">✋</span>`;
+  const rest = plan.steps.filter((x, i) => !x.done && i !== cur.index);
+  return `${header(t('b_section'), `#/jar/${jar.id}`)}
+    <section class="panel bake-now${cur.due ? ' due' : ''}">
+      <p class="eyebrow">${cur.due ? t('bm_now') : `${t('bm_next')} · ${fmtWhen(s.at, now)}`}</p>
+      <h2 class="bake-title">${s.night ? '🌙 ' : ''}${t(`step_${s.key}`)}</h2>
+      <div class="bake-clock">${clock}</div>
+      <p class="bake-do">${stepAmounts(s)}</p>
+      ${fold ? `<div class="fold-box">
+        <div class="fold-dots" aria-label="${t('bm_folds')} ${fold.done}/${fold.total}">${Array.from({ length: fold.total }, (_, i) => `<span class="${i < fold.done ? 'on' : ''}"></span>`).join('')}</div>
+        ${fold.nextAt ? `<span class="field-hint">${fold.due ? t('bm_foldNow') : `${t('bm_nextFold')} ${countdown(fold.nextAt)}`}</span>
+        <button class="btn${fold.due ? ' primary' : ''}" data-action="bm-fold" data-id="${jar.id}">${t('bm_fold')}</button>` : ''}
+      </div>` : ''}
+      <details class="disclosure"><summary>${t('bm_lookFor')}</summary><p>${t(`step_${s.key}_look`)}</p></details>
+      <div class="bake-actions">
+        <button class="btn primary big" data-action="bm-done" data-id="${jar.id}">✓ ${t('bm_done')}</button>
+        <button class="btn big" data-action="bm-plus" data-id="${jar.id}">${t('bm_plus15')}</button>
+      </div>
+      <button class="btn ghost small" data-action="bm-skip" data-id="${jar.id}">${t('bm_skip')}</button>
+    </section>
+    ${rest.length ? `<h2>${t('bm_remaining')}</h2><ol class="panel list step-list">${rest.map((x) => `<li class="list-row static${x.parallel ? ' parallel' : ''}">
+      <span class="step-time"><b>${fmtTime(x.at)}</b><small>${fmtShortDate(x.at, now)}</small></span>
+      <span class="list-main"><span class="list-title">${x.night ? '🌙 ' : ''}${t(`step_${x.key}`)}</span><span class="list-sub">${x.durMin ? fmtDuration(x.durMin / 60) : ''}</span></span></li>`).join('')}</ol>` : ''}
+    <p class="center"><button class="btn danger small" data-action="bm-cancel" data-id="${jar.id}">${t('b_cancel')}</button></p>`;
+}
+
+function bakeAction(action, jar) {
+  const now = Date.now();
+  const plan = jar.bake;
+  const cur = plan && currentStep(plan, now);
+  switch (action) {
+    case 'bm-done': if (cur) updateJar(jar.id, (j) => ({ ...j, bake: completeStep(j.bake, cur.index, now) })); break;
+    case 'bm-skip': if (cur) updateJar(jar.id, (j) => ({ ...j, bake: completeStep(j.bake, cur.index, now) })); break;
+    case 'bm-plus': if (cur) updateJar(jar.id, (j) => ({ ...j, bake: extendStep(j.bake, cur.index, 15) })); break;
+    case 'bm-fold':
+      if (cur) updateJar(jar.id, (j) => ({ ...j, bake: { ...j.bake, steps: j.bake.steps.map((x, i) => (i === cur.index ? { ...x, foldsDone: (x.foldsDone || 0) + 1, lastFoldAt: now } : x)) } }));
+      break;
+    case 'bm-close':
+      updateJar(jar.id, (j) => ({ ...j, bake: null, log: [...j.log, { id: uid('e'), at: nowISO(), kind: 'event', event: 'baked' }] }), { rerender: false });
+      location.hash = `#/jar/${jar.id}`;
+      break;
+    case 'bm-cancel':
+      openModal(`${modalHead('⏹️', t('b_cancelConfirm'))}<p>${t('b_cancelText')}</p><div class="modal-actions two">${cancelBtn()}<button class="btn primary danger-fill" value="ok">${t('b_cancel')}</button></div>`,
+        () => { updateJar(jar.id, (j) => ({ ...j, bake: null }), { rerender: false }); location.hash = `#/jar/${jar.id}`; });
+      break;
+    default: return false;
+  }
+  return true;
+}
+
+// Aftellers elke seconde bijwerken; als er een op 0 komt, het scherm verversen.
+setInterval(() => {
+  let expired = false;
+  document.querySelectorAll('[data-countdown]').forEach((el) => {
+    const left = Number(el.dataset.countdown) - Date.now();
+    el.textContent = fmtCountdown(left);
+    if (left <= 0 && !el.dataset.fired) { el.dataset.fired = '1'; expired = true; }
+  });
+  if (expired && !modal.open && !isFormView()) render();
+}, 1000);
+
+// Z40: één starter.
+function viewHaveStarter(jar) {
+  return `${header(t('newTitle'), '#/new')}
+    <section class="panel center">
+      ${jarChar(jar, Date.now(), 120)}
+      <h2 class="panel-title">${t('sd_haveStarter', { name: esc(jar.name) })}</h2>
+      <p class="field-hint">${t('sd_haveStarterText')}</p>
+      <a class="btn primary big" href="#/jar/${jar.id}">${t('sd_openStarter', { name: esc(jar.name) })}</a>
+      <a class="btn ghost" href="#/new/sourdough?force=1">${t('sd_restart')}</a>
+      <p class="field-hint">${t('sd_restartText')}</p>
+    </section>`;
+}
+
 // ---------- Dialogen ----------
 
 function openModal(html, onSubmit) {
@@ -1314,6 +1758,16 @@ document.addEventListener('click', async (e) => {
   const { action, id } = el.dataset;
   const jar = id ? jarById(id) : null;
   if (draft && route().parts[0] === 'custom' && customAction(action, el)) return;
+  if (action?.startsWith('bm-') && jar && bakeAction(action, jar)) return;
+  if (action === 'sd-feed' && jar) { dialogFeed(jar); return; }
+  if (action === 'cam-open') { openCamera(); return; }
+  if (action === 'cam-capture') { capturePhoto(); return; }
+  if (action === 'bake-earliest') {
+    const form = document.getElementById('bake-form');
+    form.elements.target.value = toLocalInput(Number(el.dataset.at));
+    form.dispatchEvent(new Event('input'));
+    return;
+  }
   switch (action) {
     case 'burp': doBurp(id); break;
     case 'taste': dialogTaste(jar); break;
