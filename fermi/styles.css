@@ -560,3 +560,51 @@ main > .stat-row .stat { background: var(--surface); box-shadow: var(--shadow); 
 .mood-hungry .char-anim { animation: wiggle 1.4s ease-in-out infinite; }
 .pill.stage-established { background: var(--harvest-bg); color: var(--harvest-fg); }
 .danger-text { color: var(--warn); }
+
+/* ===== Zuurdesem: status, meten, bakplanner, bakmodus ===== */
+.big-num.small { font-size: 1.5rem; }
+.note.good { background: var(--harvest-bg); color: var(--harvest-fg); font-weight: 600; }
+.sd-timeline { position: relative; height: 14px; border-radius: 999px; overflow: hidden; background: var(--line); }
+.sd-zone { position: absolute; top: 0; bottom: 0; }
+.sd-zone.rising { left: 0; background: color-mix(in srgb, var(--accent) 35%, transparent); }
+.sd-zone.peak { background: var(--gold); }
+.sd-zone.falling { right: 0; background: color-mix(in srgb, var(--muted) 30%, transparent); }
+.sd-now { position: absolute; top: -3px; bottom: -3px; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--ink); box-shadow: 0 0 0 2px var(--surface); }
+.sd-rise { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3); border-radius: 16px; background: var(--bg); }
+.sd-thumb { width: 54px; height: 72px; object-fit: cover; border-radius: 10px; flex: none; }
+.sd-rise-main { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cam-frame, .mark-frame { position: relative; width: 100%; aspect-ratio: 3 / 4; border-radius: 18px; overflow: hidden; background: #1d1813; touch-action: none; }
+.cam-frame video, .mark-frame img, .cam-ghost { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cam-ghost { opacity: .38; pointer-events: none; }
+.cam-empty { position: absolute; inset: 0; display: grid; place-items: center; font-size: 3rem; opacity: .6; }
+.mark-line { position: absolute; left: 0; right: 0; height: 0; border-top: 3px solid #3fa7ff; pointer-events: none; }
+.mark-line.top { border-color: #47d16c; }
+.mark-line.start { border-top: 2px dashed rgba(255, 255, 255, .7); }
+.mark-line.locked { opacity: .7; }
+.mark-line span { position: absolute; right: 8px; top: -26px; padding: 2px 8px; border-radius: 999px; font-size: .75rem; font-weight: 700; color: #fff; background: #3fa7ff; }
+.mark-line.top span { background: #2e9e52; }
+.segmented.three { grid-template-columns: repeat(3, 1fr); }
+.modal-body .segmented label { display: flex; margin: 0; font-size: 1rem; font-weight: 700; }
+.salt-big.small { font-size: 1.1rem; line-height: 1.3; }
+.stat-row.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 380px) { .stat-row.four { grid-template-columns: 1fr 1fr; } }
+.step-list { list-style: none; margin: 0; }
+.step-time { flex: none; width: 64px; display: flex; flex-direction: column; font-variant-numeric: tabular-nums; }
+.step-time small { color: var(--muted); font-size: .72rem; }
+.step-list .parallel { opacity: .8; }
+.bake-now { text-align: left; }
+.bake-now.due { box-shadow: 0 0 0 2px var(--accent), var(--shadow); }
+.bake-title { margin: 0; font-size: 1.6rem; line-height: 1.2; }
+.bake-clock { display: flex; flex-direction: column; gap: 2px; padding: var(--space-4); border-radius: 18px; background: var(--bg); }
+.countdown { font-size: 2.6rem; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.02em; line-height: 1.1; }
+.bake-do { font-size: 1.05rem; line-height: 1.5; }
+.bake-actions { display: grid; grid-template-columns: 2fr 1fr; gap: var(--space-2); }
+.bake-actions .btn { width: 100%; }
+.fold-box { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; padding: var(--space-3); border-radius: 16px; background: var(--tip-bg); }
+.fold-box .field-hint { flex: 1; }
+.fold-dots { display: flex; gap: 6px; }
+.fold-dots span { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--accent); }
+.fold-dots span.on { background: var(--accent); }
+.bake-banner { flex-direction: row; align-items: center; gap: var(--space-3); text-decoration: none; padding: var(--space-4); box-shadow: 0 0 0 2px var(--accent), var(--shadow); }
+.mark-frame, .mark-frame img { user-select: none; -webkit-user-select: none; -webkit-user-drag: none; -webkit-touch-callout: none; }
+.fold-box .countdown { font-size: 1.15rem; font-weight: 750; letter-spacing: 0; }

@@ -76,6 +76,15 @@ Via **Nieuw → Eigen ferment** kies je zelf groenten en specerijen.
   bepaalt hoedje en blosjes. Opnieuw genereren, naam en kleur aanpassen. Het potje gebruikt verder alle
   bestaande stemmingen, timers en meldingen.
 
+## Zuurdesem (Z1–Z40, eerste versie)
+
+- **Voeden** met verhouding (1:1:1, 1:2:2, 1:5:5), calculator in grammen en een piekvoorspelling die meeschuift met de keukentemperatuur.
+- **Status na voeden:** rijzend, piek of zakkend op een tijdlijn.
+- **Rijzing meten met foto's:** startfoto (bodem- en oppervlaktelijn slepen), daarna meetfoto's met het spookbeeld van de startfoto voor hetzelfde kader. Alleen de start- en piekfoto worden bewaard.
+- **Bakplanner:** kies wanneer het brood uit de oven komt; Fermi rekent terug (wakker maken uit de koelkast, levain, autolyse, mengen, bulkrijs, vormen, koude of warme narijs, oven, bakken, afkoelen), met het basisrecept desembrood (bakkerspercentages) en waarschuwingen voor stappen in je nachtrust.
+- **Bakmodus:** grote aftelklok, uitleg per stap, stretch & folds, Klaar, +15 min en Overslaan; het schema schuift mee. Meldingen bij piek, bakstappen en folds.
+- **Eén starter tegelijk.** Logica in `js/sourdough.js`, schermen in `js/app.js`.
+
 ## Keuzes bij de open vragen
 
 - **Gamification**: alleen visueel plus badges en streak; geen punten of levels, om het niet-straffend te houden.
