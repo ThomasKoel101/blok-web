@@ -253,7 +253,7 @@ function viewShelf(now) {
     return `<a class="spot" href="#/jar/${jar.id}">
       ${jarChar(jar, now, 92)}
       <span class="spot-name">${esc(jar.name)}</span>
-      <span class="spot-status${task ? ' needs' : ''}">${task ? taskLabel(task.type) : stageText(jar, now)}</span>
+      <span class="spot-status${task ? ' needs' : ''}">${task ? (task.type === 'overdue' ? t('stage_overdue') : taskLabel(task.type)) : stageText(jar, now)}</span>
     </a>`;
   };
   return `${header(t('shelfTitle'), null, { eyebrow: `${t('jarsCount', { n: active.length })}${fridge.length ? ` · ${fridge.length} ${t('shelfFridge').toLowerCase()}` : ''}` })}

@@ -573,3 +573,6 @@ dialog::backdrop { background: rgba(10, 10, 9, .45); }
 }
 a.task-card.task-top { flex-direction: row; align-items: center; gap: 16px; text-decoration: none; }
 .name-field .btn.icon { font-size: 1.2rem; }
+/* Plank: tegels in een rij altijd op één lijn, ook als een naam over twee regels loopt. */
+.plank-items { align-items: start; }
+.spot-name { overflow-wrap: anywhere; }
