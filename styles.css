@@ -667,8 +667,19 @@ a.task-card.task-top { flex-direction: row; align-items: center; gap: 16px; text
 /* Pureren: genummerde checklist per recept. */
 .blend-steps { list-style: none; margin: 0 0 16px; padding: 0; border-top: 1px solid var(--line); }
 .blend-steps li { border-bottom: 1px solid var(--line); }
-.modal-body .blend-step { display: grid; grid-template-columns: 22px 1.6rem 1fr; gap: 12px; align-items: start; margin: 0; padding: 14px 0; font-size: 1rem; font-weight: 400; cursor: pointer; }
-.blend-step input { width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--accent); }
-.blend-step .num { font-size: .75rem; letter-spacing: .04em; color: var(--muted); padding-top: 3px; }
+.modal-body .blend-step { display: grid; grid-template-columns: 24px 1.6rem 1fr; gap: 12px; align-items: start; margin: 0; padding: 14px 0; font-size: 1rem; font-weight: 400; cursor: pointer; }
+.modal-body .blend-step input {
+  appearance: none; -webkit-appearance: none; width: 24px; height: 24px; margin: 0; padding: 0;
+  border: 1.5px solid var(--muted); border-radius: 50%; background: transparent; cursor: pointer;
+  display: grid; place-content: center; transition: background .15s, border-color .15s;
+}
+.modal-body .blend-step input::after {
+  content: ''; width: 6px; height: 11px; margin-top: -3px; border: solid var(--bg); border-width: 0 2px 2px 0;
+  transform: rotate(45deg) scale(0); transition: transform .15s;
+}
+.modal-body .blend-step input:checked { background: var(--accent); border-color: var(--accent); }
+.modal-body .blend-step input:checked::after { transform: rotate(45deg) scale(1); }
+.modal-body .blend-step input:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.blend-step .num { font-size: .75rem; letter-spacing: .04em; color: var(--muted); padding-top: 4px; }
 .blend-step .blend-text { line-height: 1.45; }
 .blend-step input:checked ~ .blend-text { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--line); }
