@@ -116,6 +116,7 @@ function render() {
   if (parts[0] === 'measure') bindMeasure();
   if (parts[0] === 'bake' && parts[1] !== 'run') bindBakePlan();
   if (parts[0] !== 'measure') stopCamera();
+  if (parts[0] === 'dex' && pendingUnlock) runPendingUnlock();
 }
 
 // ---------- Kleine bouwstenen ----------
@@ -686,24 +687,32 @@ function viewDex(now) {
   const dex = fermidex(state.jars);
   const badges = earnedBadges(state.jars, allTemplates(), now);
   const streak = burpStreak(state.jars, now);
-  const got = TEMPLATES.filter((x) => dex.has(x.id)).length;
+  // Een Fermi die nu wordt vrijgespeeld blijft dicht tot de animatie hem onthult.
+  const has = (id) => dex.has(id) && !(pendingUnlock?.isNew && pendingUnlock.key === `tpl:${id}`);
+  const got = TEMPLATES.filter((x) => has(x.id)).length;
   return `${header(t('dexTitle'))}
     <section class="panel">
       <div class="progress-head"><p><span class="big-num">${got}</span> <span class="muted">/ ${TEMPLATES.length}</span></p><span class="pill soft">${badges.filter((b) => b.earned).length} 🏅</span></div>
       <div class="bar"><div class="bar-fill" style="width:${(got / TEMPLATES.length) * 100}%"></div></div>
       <p class="field-hint">${t('dexIntroWorld')}</p>
     </section>
+    ${got ? `<p class="field-hint dex-hint">${getLang() === 'nl' ? 'Tik op een Fermi om de onthulling opnieuw te zien.' : 'Tap a Fermi to replay its reveal.'}</p>` : ''}
     ${CONTINENTS.map((c) => {
       const list = TEMPLATES.filter((x) => x.continent === c);
-      return `<h2>${t(`continent_${c}`)} <span class="count-muted">${list.filter((x) => dex.has(x.id)).length}/${list.length}</span></h2>
-      <div class="dex">${list.map((tpl) => {
-        const has = dex.has(tpl.id);
-        return `<a class="dex-item${has ? '' : ' locked'}" href="#/template/${tpl.id}">
-          ${character(tpl.species, has ? 'proud' : 'happy', { size: 64, avatar: tpl.avatar, label: has ? tl(tpl.name) : t('dexLocked') })}
-          <span>${has ? esc(tl(tpl.name)) : '???'}</span></a>`;
-      }).join('')}</div>`;
+      return `<h2>${t(`continent_${c}`)} <span class="count-muted">${list.filter((x) => has(x.id)).length}/${list.length}</span></h2>
+      <div class="dex">${list.map((tpl) => (has(tpl.id)
+        ? `<button type="button" class="dex-item" data-dex="tpl:${tpl.id}" data-action="replay" data-key="tpl:${tpl.id}">
+          ${character(tpl.species, 'proud', { size: 64, avatar: tpl.avatar, label: tl(tpl.name) })}
+          <small class="dex-no">${String(TEMPLATES.indexOf(tpl) + 1).padStart(3, '0')}</small><span>${esc(tl(tpl.name))}</span></button>`
+        : `<div class="dex-item locked" data-dex="tpl:${tpl.id}" role="img" aria-label="${t('dexLocked')}">
+          ${character(tpl.species, 'happy', { size: 64, avatar: tpl.avatar, label: t('dexLocked') })}</div>`)).join('')}</div>`;
     }).join('')}
-    ${state.jars.some((j) => j.recipe) ? `<h2>✨ ${t('dexOwn')}</h2><nav class="panel list">${state.jars.filter((j) => j.recipe).map((j) => `<a class="list-row" href="#/jar/${j.id}">${character('custom', j.harvestedAt ? 'proud' : 'happy', { size: 44, avatar: j.avatar })}<span class="list-main"><span class="list-title">${esc(j.name)}</span><span class="list-sub">${esc(j.recipe.items.map((i) => tl(i.name)).join(' + '))}</span></span><span class="chev" aria-hidden="true">›</span></a>`).join('')}</nav>` : ''}
+    ${state.jars.some((j) => j.recipe) ? `<h2>${t('dexOwn')}</h2><div class="dex">${state.jars.filter((j) => j.recipe).sort((a, b) => !!b.harvestedAt - !!a.harvestedAt).map((j) => (j.harvestedAt && !(pendingUnlock?.isNew && pendingUnlock.key === `own:${j.id}`)
+      ? `<button type="button" class="dex-item" data-dex="own:${j.id}" data-action="replay" data-key="own:${j.id}">
+          ${character('custom', 'proud', { size: 64, avatar: j.avatar, label: j.name })}
+          <small class="dex-no">${esc(j.recipe.items.map((i) => tl(i.name)).join(' + '))}</small><span>${esc(j.name)}</span></button>`
+      : `<div class="dex-item locked" data-dex="own:${j.id}" role="img" aria-label="${t('dexLocked')}">
+          ${character('custom', 'happy', { size: 64, avatar: j.avatar, label: t('dexLocked') })}</div>`)).join('')}</div>` : ''}
     <h2>${t('badgesTitle')}</h2>
     ${streak ? `<p class="note">🔥 ${t('streak', { n: streak })}</p>` : ''}
     <p class="field-hint">${t('badgesEarned', { n: badges.filter((b) => b.earned).length, total: badges.length })}</p>
@@ -1661,9 +1670,157 @@ function dialogHarvest(jar, rating = null) {
     <div class="modal-actions"><button class="btn primary big" value="ok">❄️ ${t('confirmHarvest')}</button></div>`,
   (form) => {
     const r = Number([...form.elements.rating].find((x) => x.checked)?.value || 0) || null;
-    updateJar(jar.id, (j) => harvest(j, Date.now(), r));
-    toast(`🎉 ${t('ev_harvest')}: ${jar.name}`);
+    const before = fermidex(state.jars);
+    updateJar(jar.id, (j) => harvest(j, Date.now(), r), { rerender: false });
+    pendingUnlock = unlockTarget(jarById(jar.id), before, r);
+    if (route().parts[0] === 'dex') render(); else location.hash = '#/dex';
   });
+}
+
+// ---------- Vrijspelen: oogsten → koelkast → Fermidex ----------
+
+let pendingUnlock = null;
+const nl = () => getLang() === 'nl';
+
+function unlockTarget(jar, before, rating) {
+  if (jar.recipe) {
+    const n = state.jars.filter((j) => j.recipe && j.harvestedAt).length;
+    return { key: `own:${jar.id}`, isNew: true, name: jar.name, origin: jar.recipe.items.map((i) => tl(i.name)).join(' + '), species: 'custom', avatar: jar.avatar,
+      no: `${String(n).padStart(2, '0')} / ${t('dexOwn')}`, rating, jar };
+  }
+  const after = fermidex(state.jars);
+  const ids = [jar.templateId, ...(jar.history || []).map((h) => h.templateId)];
+  const fresh = ids.find((id) => after.has(id) && !before.has(id) && TEMPLATES.some((x) => x.id === id));
+  const tpl = TEMPLATES.find((x) => x.id === (fresh || jar.templateId));
+  if (!tpl) return { key: null, isNew: false, jar };
+  return { key: `tpl:${tpl.id}`, isNew: !!fresh, name: tl(tpl.name), origin: tl(tpl.origin), species: tpl.species, avatar: tpl.avatar || null,
+    no: `${String(TEMPLATES.indexOf(tpl) + 1).padStart(3, '0')} / ${nl() ? 'Nieuw in je Fermidex' : 'New in your Fermidex'}`, rating, jar };
+}
+
+// Opnieuw afspelen vanuit de Fermidex, met de laatste oogst van die soort.
+function replayUnlock(key) {
+  const [kind, id] = key.split(':');
+  const jar = kind === 'own' ? jarById(id) : state.jars
+    .filter((j) => j.harvestedAt && (j.templateId === id || (j.history || []).some((x) => x.templateId === id)))
+    .sort((a, b) => Date.parse(b.harvestedAt) - Date.parse(a.harvestedAt))[0];
+  if (!jar) return;
+  if (kind === 'own') {
+    playUnlock({ key, name: jar.name, origin: jar.recipe.items.map((i) => tl(i.name)).join(' + '), species: 'custom', avatar: jar.avatar,
+      no: t('dexOwn'), rating: jar.rating, jar, replay: true, infoHref: `#/jar/${jar.id}` });
+    return;
+  }
+  const tpl = TEMPLATES.find((x) => x.id === id);
+  playUnlock({ key, name: tl(tpl.name), origin: tl(tpl.origin), species: tpl.species, avatar: tpl.avatar || null,
+    no: `${String(TEMPLATES.indexOf(tpl) + 1).padStart(3, '0')} / Fermidex`, rating: jar.rating, jar, replay: true, infoHref: `#/template/${id}` });
+}
+
+function runPendingUnlock() {
+  const u = pendingUnlock;
+  const tile = u.key && main.querySelector(`[data-dex="${u.key}"]`);
+  // Wacht tot de router klaar is met naar boven scrollen.
+  if (!u.isNew) {
+    pendingUnlock = null;
+    setTimeout(() => { if (tile) { tile.scrollIntoView({ block: 'center', behavior: 'smooth' }); tile.classList.add('just-unlocked'); } }, 60);
+    toast(nl() ? `${u.jar.name} staat in de koelkast. Weer eentje voor de verzameling!` : `${u.jar.name} is in the fridge. Another one for the collection!`);
+    return;
+  }
+  setTimeout(() => tile?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60);
+  setTimeout(() => playUnlock(u), 900);
+}
+
+function playUnlock(u) {
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const el = document.createElement('div');
+  el.className = 'unlock';
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-modal', 'true');
+  el.setAttribute('aria-label', nl() ? 'Vrijgespeeld' : 'Unlocked');
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const inParts = reduced ? '' : Array.from({ length: 26 }, () => `<i class="unlock-p in" style="--a:${Math.round(rnd(0, 360))}deg;--r:${Math.round(rnd(150, 270))}px;--d:${rnd(0.7, 1.3).toFixed(2)}s;--delay:${rnd(0.2, 1.6).toFixed(2)}s"></i>`).join('');
+  const stars = [[8, 18], [86, 12], [4, 70], [92, 62], [22, 92], [78, 90]].map(([x, y], i) => `<span class="unlock-star" style="left:${x}%;top:${y}%;--delay:${(i * 0.27).toFixed(2)}s" aria-hidden="true">✦</span>`).join('');
+  const jar = u.jar;
+  const dur = jar.harvestedAt && jar.startedAt ? fmtDuration((Date.parse(jar.harvestedAt) - Date.parse(jar.startedAt)) / HOUR) : '';
+  el.innerHTML = `<button class="unlock-skip" type="button">${nl() ? 'Overslaan' : 'Skip'}</button>
+    <div class="unlock-flash"></div>
+    <div class="unlock-stage">
+      <div class="unlock-kicker" aria-live="polite">${nl() ? 'Er gebeurt iets' : 'Something is happening'}</div>
+      <div class="unlock-orb">
+        <div class="unlock-rays"></div><div class="unlock-tile"></div><div class="unlock-halo"></div>${inParts}${stars}
+        <div class="unlock-char">${character(u.species, 'proud', { size: 170, avatar: u.avatar, label: u.name })}</div>
+      </div>
+      <div class="unlock-card">
+        <div class="unlock-no">${esc(u.no)}</div>
+        <div class="unlock-name">${esc(u.name)}.</div>
+        <div class="unlock-origin">${esc(u.origin)}</div>
+        ${u.rating ? `<div class="unlock-stars" aria-label="${u.rating}/5">${'★'.repeat(u.rating)}${'☆'.repeat(5 - u.rating)}</div>` : ''}
+        <div class="unlock-meta">${dur ? `<div><span>${t('duration')}</span><b>${dur}</b></div>` : ''}<div><span>${nl() ? 'Bewaard' : 'Stored'}</span><b>${nl() ? 'Koelkast' : 'Fridge'}</b></div></div>
+        <button class="unlock-btn" type="button">${nl() ? 'Ga verder' : 'Continue'}</button>
+        ${u.infoHref ? `<a class="unlock-info" href="${u.infoHref}">${nl() ? 'Meer over dit ferment' : 'More about this ferment'}</a>` : ''}
+      </div>
+    </div>`;
+  document.body.appendChild(el);
+  document.body.style.overflow = 'hidden';
+  const kicker = el.querySelector('.unlock-kicker');
+  const timers = [];
+  let revealed = false;
+
+  const reveal = () => {
+    if (revealed) return;
+    revealed = true;
+    timers.forEach(clearTimeout);
+    if (!reduced) el.querySelector('.unlock-flash').classList.add('go');
+    const swap = () => {
+      el.classList.remove('phase-charge');
+      el.classList.add('phase-reveal');
+      kicker.textContent = nl() ? 'Vrijgespeeld' : 'Unlocked';
+      el.querySelectorAll('.unlock-p.in').forEach((p) => p.remove());
+      if (!reduced) {
+        const orb = el.querySelector('.unlock-orb');
+        const colors = ['#D6B25A', '#7FB49F', '#EDEBE6', '#E58A6E', '#9C9A91', '#ffffff'];
+        for (let i = 0; i < 46; i++) {
+          const p = document.createElement('i');
+          p.className = 'unlock-p burst';
+          p.style.cssText = `--a:${Math.round(rnd(0, 360))}deg;--r:${Math.round(rnd(120, 290))}px;--s:${Math.round(rnd(5, 12))}px;--c:${colors[i % colors.length]};--br:${i % 3 ? '2px' : '50%'};--delay:${rnd(0, 0.15).toFixed(2)}s`;
+          orb.appendChild(p);
+        }
+      }
+      // Op het hoogtepunt van de flits: nu is hij ook in de Fermidex echt vrijgespeeld.
+      if (pendingUnlock) {
+        pendingUnlock = null;
+        const y = window.scrollY;
+        render();
+        window.scrollTo(0, y);
+      }
+      el.querySelector('.unlock-btn').focus({ preventScroll: true });
+    };
+    if (reduced) swap(); else setTimeout(swap, 130);
+  };
+
+  const done = () => { el.remove(); document.body.style.overflow = ''; };
+  const close = () => {
+    reveal();
+    el.classList.add('out');
+    setTimeout(() => {
+      done();
+      const tile = main.querySelector(`[data-dex="${u.key}"]`);
+      if (!tile) return;
+      tile.scrollIntoView({ block: 'center', behavior: reduced ? 'auto' : 'smooth' });
+      tile.classList.remove('just-unlocked');
+      void tile.offsetWidth;
+      tile.classList.add('just-unlocked');
+      if (!u.replay) tile.insertAdjacentHTML('beforeend', `<b class="dex-new-dot">${nl() ? 'NIEUW' : 'NEW'}</b>`);
+    }, 450);
+  };
+
+  el.querySelector('.unlock-btn').addEventListener('click', close);
+  el.querySelector('.unlock-skip').addEventListener('click', reveal);
+  el.querySelector('.unlock-info')?.addEventListener('click', done);
+  el.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+  requestAnimationFrame(() => el.classList.add('on'));
+  if (reduced) { timers.push(setTimeout(reveal, 300)); return; }
+  timers.push(setTimeout(() => el.classList.add('phase-charge'), 450));
+  timers.push(setTimeout(reveal, 450 + 2200));
+  navigator.vibrate?.([30, 60, 30, 60, 120]);
 }
 
 function dialogEdit(jar) {
@@ -1824,6 +1981,7 @@ document.addEventListener('click', async (e) => {
     case 'burp': doBurp(id); break;
     case 'taste': dialogTaste(jar); break;
     case 'harvest': dialogHarvest(jar); break;
+    case 'replay': replayUnlock(el.dataset.key); break;
     case 'note': dialogLog(jar, 'note'); break;
     case 'obs': dialogLog(jar, 'obs'); break;
     case 'edit': dialogEdit(jar); break;
