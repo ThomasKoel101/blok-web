@@ -2,7 +2,7 @@
 // - Terwijl de app open is (of op de achtergrond draait) controleert een timer elke minuut.
 // - Waar de browser Notification Triggers ondersteunt, worden toekomstige meldingen
 //   vooraf ingepland zodat ze ook komen als de app dicht is.
-import { dueNotifications, burpState, tasteState, isQuiet, starterPeak, HOUR } from './logic.js';
+import { dueNotifications, burpState, tasteState, isQuiet, starterPeak, progress, HOUR } from './logic.js';
 import { currentStep, foldState } from './sourdough.js';
 import { t } from './i18n.js';
 
@@ -87,6 +87,9 @@ export async function scheduleAhead(state, now = Date.now()) {
     }
     const ta = tasteState(jar, now);
     if (ta && ta.dueAt > now) show('Fermi', options(jar, 'taste', false, { showTrigger: new window.TimestampTrigger(shiftOutOfQuiet(ta.dueAt)) }));
+    // Sauzen: melding op het moment dat ze klaar zijn om te pureren.
+    const ready = jar.blend ? progress(jar, now).harvestAt : 0;
+    if (ready > now) show('Fermi', options(jar, 'blend', false, { showTrigger: new window.TimestampTrigger(shiftOutOfQuiet(ready)) }));
   }
 }
 

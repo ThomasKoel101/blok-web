@@ -50,6 +50,8 @@ export function jarFromTemplate(tpl, fields = {}, now = Date.now()) {
     feedFridgeH: tpl.feedFridgeH,
     recipe: tpl.recipe || null,
     nextPhase: tpl.nextPhase || null,
+    // Sauzen: na het fermenteren eerst pureren, daarna bottelen (= oogsten).
+    blend: !!tpl.blend,
     status: 'active',
     phase: 1,
     burps: [],
@@ -200,7 +202,7 @@ export function tasks(jar, now = Date.now()) {
   }
   if (jar.starter) return out;
   if (p.stage === 'overdue') out.push({ type: 'overdue', dueAt: p.endAt, score: 90 });
-  else if (p.stage === 'harvestReady') out.push({ type: 'harvest', dueAt: p.harvestAt, score: 70 });
+  else if (p.stage === 'harvestReady') out.push({ type: jar.blend ? 'blend' : 'harvest', dueAt: p.harvestAt, score: 70 });
   const t = tasteState(jar, now);
   if (t && t.due && p.stage !== 'overdue') out.push({ type: 'taste', dueAt: t.dueAt, score: 60 });
   return out;
@@ -272,7 +274,7 @@ export function harvest(jar, now = Date.now(), rating = null) {
     harvestedAt: at,
     bestBefore: new Date(now + jar.fridgeDays * DAY).toISOString(),
     rating: rating ?? jar.rating ?? null,
-    log: [...jar.log, { id: `e${now}`, at, kind: 'event', event: 'harvest' }],
+    log: [...jar.log, { id: `e${now}`, at, kind: 'event', event: jar.blend ? 'bottle' : 'harvest' }],
   };
 }
 

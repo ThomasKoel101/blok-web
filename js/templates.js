@@ -10,6 +10,10 @@ const H = 24;
 // Karakter via het avatar-systeem (characters.js): vorm, kleur, streep-, stip- en hoedkleur.
 const av = (shape, color, accent = null, dots = [], hat = 'none', more = {}) => ({ shape, color, accent, dots, hat, cheeks: true, tilt: 0, tuft: false, seed: 1, ...more });
 
+// Pureren na het fermenteren: stappen als i18n-sleutel (bl_*) of eigen tekst per recept.
+const XTRA = (nl, en) => ({ nl, en });
+const BLEND = (...extra) => ['drain', 'blend', ...extra, 'strain', 'bottle'];
+
 export const CONTINENTS = ['europe', 'asia', 'africa', 'americas', 'world'];
 
 export const TEMPLATES = [
@@ -141,6 +145,7 @@ export const TEMPLATES = [
   },
   {
     id: 'hotsauce', species: 'pepper', continent: 'world', difficulty: 2, veg: true,
+    blend: BLEND(XTRA('Optioneel: een scheut azijn voor extra frisheid.', 'Optional: a splash of vinegar for extra freshness.')),
     name: { nl: 'Hot sauce (lacto)', en: 'Hot sauce (lacto)' }, origin: { nl: 'Wereldwijd', en: 'Worldwide' },
     salt: { def: 2.5, min: 2, max: 3.5 }, minH: 7 * H, maxH: 28 * H,
     action: 'burp', burp: [{ fromH: 0, everyH: 24 }],
@@ -162,6 +167,7 @@ export const TEMPLATES = [
   },
   {
     id: 'pineapplehot', species: 'pinehot', continent: 'americas', difficulty: 2, veg: true,
+    blend: BLEND(XTRA('Proef en breng op smaak met wat limoensap of een snuf suiker.', 'Taste and season with a little lime juice or a pinch of sugar.')),
     name: { nl: 'Ananas-hotsauce', en: 'Pineapple hot sauce' }, origin: { nl: 'Caribisch gebied / wereldwijd', en: 'Caribbean / worldwide' },
     salt: { def: 2.5, min: 2, max: 3.5 }, minH: 5 * H, maxH: 14 * H,
     action: 'burp', burp: [{ fromH: 0, everyH: 12 }],
@@ -183,6 +189,7 @@ export const TEMPLATES = [
   },
   {
     id: 'everydayhot', species: 'saucebottle', continent: 'world', difficulty: 1, veg: true,
+    blend: BLEND(XTRA('Blend er een scheut azijn door, ongeveer 1 eetlepel per 250 ml saus.', 'Blend in a splash of vinegar, about 1 tablespoon per 250 ml of sauce.')),
     name: { nl: 'Everyday hotsauce', en: 'Everyday hot sauce' }, origin: { nl: 'Wereldwijd', en: 'Worldwide' },
     salt: { def: 2.5, min: 2, max: 3.5 }, minH: 7 * H, maxH: 21 * H,
     action: 'burp', burp: [{ fromH: 0, everyH: 24 }],
@@ -546,6 +553,7 @@ export const TEMPLATES = [
   },
   {
     id: 'sriracha', species: 'custom', avatar: av('drop', '#d62d20', '#f1ead8', ['#f1ead8'], 'bandana'), continent: 'asia', difficulty: 2, veg: true,
+    blend: BLEND(XTRA('Blend er suiker (of honing) en een scheut azijn door, naar smaak.', 'Blend in sugar (or honey) and a splash of vinegar, to taste.')),
     name: { nl: 'Sriracha-stijl saus', en: 'Sriracha-style sauce' }, origin: { nl: 'Thailand', en: 'Thailand' },
     salt: { def: 2.5, min: 2, max: 3.5 }, minH: 5 * H, maxH: 10 * H,
     action: 'burp', burp: [{ fromH: 0, everyH: 12 }], tasteEveryH: 48, fridgeDays: 180,
@@ -568,6 +576,7 @@ export const TEMPLATES = [
   },
   {
     id: 'harissa', species: 'custom', avatar: av('drop', '#b8321f', '#e2b867', ['#b8925a', '#9aa65a'], 'beret'), continent: 'africa', difficulty: 2, veg: true,
+    blend: ['drain', XTRA('Rooster komijn, koriander en karwij kort in een droge pan en maal ze fijn.', 'Briefly toast cumin, coriander and caraway in a dry pan and grind them.'), XTRA('Maal de pepers en knoflook met de specerijen tot een grove pasta. Alleen wat pekel erbij als het te droog is.', 'Grind the chillies and garlic with the spices into a coarse paste. Add a little brine only if it is too dry.'), XTRA('Roer de olijfolie erdoor.', 'Stir in the olive oil.'), XTRA('Vul een schone pot en dek af met een laagje olie. Zet hem in de koelkast.', 'Fill a clean jar and cover with a thin layer of oil. Put it in the fridge.')],
     name: { nl: 'Gefermenteerde harissa', en: 'Fermented harissa' }, origin: { nl: 'Tunesië', en: 'Tunisia' },
     salt: { def: 2.5, min: 2, max: 3.5 }, minH: 7 * H, maxH: 21 * H,
     action: 'burp', burp: [{ fromH: 0, everyH: 24 }], tasteEveryH: 72, fridgeDays: 180,

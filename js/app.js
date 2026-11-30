@@ -14,6 +14,13 @@ import * as notify from './notify.js';
 import { RATIOS, feedAmounts, feedPhase, risePct, planBake, completeStep, extendStep, currentStep, foldState } from './sourdough.js';
 
 let state = load();
+// Sauzen die al fermenteerden vóór de pureerstap bestond, krijgen die stap alsnog.
+function migrateBlend(s) {
+  const tpls = [...TEMPLATES, ...(s.customTemplates || [])];
+  s.jars = s.jars.map((j) => (j.status === 'active' && j.blend === undefined && tpls.find((x) => x.id === j.templateId)?.blend ? { ...j, blend: true } : j));
+  return s;
+}
+migrateBlend(state);
 setLang(state.settings.lang);
 // Demo-potjes die vóór het demo-label geladen zijn herkennen: ze zijn allemaal op hetzelfde
 // moment aangemaakt en dragen de vaste demonamen. Zo kun je ze later weer verwijderen.
@@ -33,7 +40,7 @@ for (const j of state.jars) {
 // Teksten voor starters: zuurdesem bak je mee, een ginger bug gebruik je om te brouwen.
 const brew = (jar) => jar.starterUse === 'brew';
 const sk = (jar, key) => (brew(jar) ? `${key}Brew` : key);
-const moodText = (jar, m) => t(m === 'peak' && brew(jar) ? 'mood_peakBrew' : `mood_${m}`);
+const moodText = (jar, m) => t(m === 'peak' && brew(jar) ? 'mood_peakBrew' : m === 'proud' && jar.blend && jar.status === 'active' ? 'mood_proudBlend' : `mood_${m}`);
 
 const main = document.getElementById('main');
 const modal = document.getElementById('modal');
@@ -51,7 +58,7 @@ const uid = (p) => `${p}${Date.now().toString(36)}${Math.random().toString(36).s
 const verb = (action) => t({ burp: 'doBurp', shake: 'doShake', check: 'doCheck', feed: 'doFeed', stir: 'doStir' }[action] || 'doBurp');
 const CARE = ['burp', 'shake', 'check', 'feed', 'stir'];
 const careIcon = (action) => ({ burp: '💨', shake: '🫨', check: '👀', feed: '🥣', stir: '🥄' }[action] || '💨');
-const taskLabel = (type) => t(`task_${type}`);
+const taskLabel = (type, jar = null) => t(type === 'overdue' && jar?.blend ? 'task_overdueBlend' : `task_${type}`);
 
 function persist() {
   if (!save(state)) toast(getLang() === 'nl' ? 'Opslag is vol: verwijder foto\'s of maak een back-up.' : 'Storage is full: remove photos or make a backup.');
@@ -133,14 +140,15 @@ function stageText(jar, now) {
   if (jar.status === 'fridge') return t('status_fridge');
   if (jar.status === 'done') return t('status_done');
   if (jar.starter) return progress(jar, now).stage === 'active' ? t('starterEstablishing') : t(jar.location === 'fridge' ? 'loc_fridge' : 'loc_counter');
-  return t(`stage_${progress(jar, now).stage}`);
+  return t(stageKey(jar, progress(jar, now).stage));
 }
+const stageKey = (jar, stage) => (stage === 'harvestReady' && jar.blend ? 'stage_blendReady' : `stage_${stage}`);
 
 function taskLine(jar, task, now) {
   let when = '';
   if (task.lateH !== undefined && task.lateH > 0.25) when = t('lateBy', { t: fmtDuration(task.lateH) });
   else if (task.dueAt > now) when = t('dueAt', { t: fmtWhen(task.dueAt, now) });
-  return `<span class="task task-${task.type}${task.urgent ? ' urgent' : ''}">${taskLabel(task.type)}${when ? ` · <small>${esc(when)}</small>` : ''}</span>`;
+  return `<span class="task task-${task.type}${task.urgent ? ' urgent' : ''}">${taskLabel(task.type, jar)}${when ? ` · <small>${esc(when)}</small>` : ''}</span>`;
 }
 
 function taskButton(jar, task) {
@@ -182,8 +190,8 @@ const numWord = (n) => (n <= 10 ? t('numWords').split(',')[n] : String(n));
 const cap = (x) => x.charAt(0).toUpperCase() + x.slice(1);
 
 // Taak in gewone taal: "Burpen · 16 uur te laat", "Proeven", "Oogstklaar".
-function taskText(task, now) {
-  const label = taskLabel(task.type);
+function taskText(task, now, jar = null) {
+  const label = taskLabel(task.type, jar);
   if (task.lateH !== undefined && task.lateH > 0.25) return `${label} · ${t('lateBy', { t: fmtDuration(task.lateH) })}`;
   if (task.dueAt > now) return `${label} · ${fmtWhen(task.dueAt, now)}`;
   return label;
@@ -204,7 +212,7 @@ function viewToday(now) {
   const head = urgent.length === 0 ? t('todayHeadNone') : urgent.length === 1 ? t('todayHeadOne') : t('todayHeadMany', { n: cap(numWord(urgent.length)) });
   const first = urgent[0];
   const lead = first
-    ? `${t('todayLeadFirst', { name: esc(first.jar.name), task: taskText(first.tasks[0], now).toLowerCase() })}${urgent.length > 1 ? ` ${t('todayLeadThen', { names: urgent.slice(1, 3).map((x) => esc(x.jar.name)).join(` ${t('and')} `) })}` : ''}`
+    ? `${t('todayLeadFirst', { name: esc(first.jar.name), task: taskText(first.tasks[0], now, first.jar).toLowerCase() })}${urgent.length > 1 ? ` ${t('todayLeadThen', { names: urgent.slice(1, 3).map((x) => esc(x.jar.name)).join(` ${t('and')} `) })}` : ''}`
     : t('todayLeadNone');
   const row = ({ jar, tasks: ts }, i) => {
     const tpl = jarTpl(jar);
@@ -215,7 +223,7 @@ function viewToday(now) {
       <span class="task-who">
         <span class="num">${i === null ? esc(tl(tpl.name)) : `${String(i + 1).padStart(2, '0')} / ${esc(tl(tpl.name))}`}</span>
         <span class="task-name">${esc(jar.name)}</span>
-        <span class="task-status${urgentRow ? ' urgent' : ''}">${main ? taskText(main, now) : stageText(jar, now)}</span>
+        <span class="task-status${urgentRow ? ' urgent' : ''}">${main ? taskText(main, now, jar) : stageText(jar, now)}</span>
       </span>
       <span class="chev" aria-hidden="true">›</span>
     </a>`;
@@ -224,9 +232,9 @@ function viewToday(now) {
   let cta = '';
   if (first) {
     const task = first.tasks[0];
-    const type = CARE.includes(task.type) ? task.type : task.type === 'taste' ? 'taste' : 'harvest';
-    const action = CARE.includes(type) ? (isSD(first.jar) ? 'sd-feed' : 'burp') : type;
-    const verbWord = type === 'taste' ? t('doTaste') : type === 'harvest' ? t('doHarvest') : type === 'check' ? t('ctaCheck') : taskLabel(type);
+    const type = CARE.includes(task.type) ? task.type : ['taste', 'blend'].includes(task.type) ? task.type : 'harvest';
+    const action = CARE.includes(type) ? (isSD(first.jar) ? 'sd-feed' : 'burp') : type === 'blend' ? 'harvest' : type;
+    const verbWord = type === 'taste' ? t('doTaste') : type === 'blend' ? t('doBlend') : type === 'harvest' ? (first.jar.blend ? t('doBlend') : t('doHarvest')) : type === 'check' ? t('ctaCheck') : taskLabel(type);
     cta = `<button class="btn primary big today-cta" data-action="${action}" data-id="${first.jar.id}">${t('todayCta', { name: esc(first.jar.name), task: verbWord.toLowerCase() })}</button>`;
   }
   const bj = state.jars.find((j) => j.bake);
@@ -254,7 +262,7 @@ function viewShelf(now) {
     return `<a class="spot" href="#/jar/${jar.id}">
       ${jarChar(jar, now, 92)}
       <span class="spot-name">${esc(jar.name)}</span>
-      <span class="spot-status${task ? ' needs' : ''}">${task ? (task.type === 'overdue' ? t('stage_overdue') : taskLabel(task.type)) : stageText(jar, now)}</span>
+      <span class="spot-status${task ? ' needs' : ''}">${task ? (task.type === 'overdue' ? t('stage_overdue') : taskLabel(task.type, jar)) : stageText(jar, now)}</span>
     </a>`;
   };
   return `${header(t('shelfTitle'), null, { eyebrow: `${t('jarsCount', { n: active.length })}${fridge.length ? ` · ${fridge.length} ${t('shelfFridge').toLowerCase()}` : ''}` })}
@@ -540,7 +548,7 @@ function entryHtml(jar, e) {
   let title = '';
   let extra = '';
   if (e.kind === 'burp') { icon = careIcon(jar.action); title = verb(jar.action); }
-  else if (e.kind === 'event') { icon = '⭐'; title = `${t(`ev_${e.event}`)}${e.to ? `: ${esc(tl(tplById(e.to)?.name))}` : ''}`; }
+  else if (e.kind === 'event') { icon = '⭐'; title = `${t(`ev_${e.event}`)}${e.to ? `: ${esc(tl(tplById(e.to)?.name))}` : ''}`; extra = e.text ? `<p class="entry-text">${esc(e.text)}</p>` : ''; }
   else {
     icon = e.kind === 'taste' ? '🥄' : e.kind === 'obs' ? '👀' : '📝';
     title = e.kind === 'taste' ? `<span aria-label="${e.taste}/5" class="stars-inline">${stars(e.taste)}</span>` : e.kind === 'obs' ? t('addObs') : t('addNote');
@@ -562,7 +570,7 @@ function progressPanel(jar, now) {
   return `<section class="panel">
     <div class="progress-head">
       <p><span class="big-num">${t(short ? 'progressHour' : 'progressDay', { d })}</span> <span class="muted">${of}</span></p>
-      <span class="pill stage-${p.stage}">${jar.starter ? t('starterEstablishing') : t(`stage_${p.stage}`)}</span>
+      <span class="pill stage-${p.stage}">${jar.starter ? t('starterEstablishing') : t(stageKey(jar, p.stage))}</span>
     </div>
     <div class="bar stage-${p.stage}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(p.pct * 100)}" aria-label="${esc(label)}">
       <div class="bar-zone" style="left:${p.minPct * 100}%"></div>
@@ -574,7 +582,7 @@ function progressPanel(jar, now) {
     </div>` : `<div class="milestones">
       <span><b>${t('msStart')}</b>${short ? fmtWhen(start, now) : fmtShortDate(start, now)}</span>
       <span><b>${t('msTaste')}</b>${short ? fmtWhen(p.tasteAt, now) : fmtShortDate(p.tasteAt, now)}</span>
-      <span><b>${t('msHarvest')}</b>${short ? fmtWhen(p.harvestAt, now) : fmtShortDate(p.harvestAt, now)}</span>
+      <span><b>${t(jar.blend ? 'doBlend' : 'msHarvest')}</b>${short ? fmtWhen(p.harvestAt, now) : fmtShortDate(p.harvestAt, now)}</span>
     </div>`}
     ${jar.starter ? `<p class="field-hint">${t(sk(jar, 'starterEstablishHint'))}</p>` : ''}
   </section>`;
@@ -640,14 +648,14 @@ function viewJar(id, now) {
       </section>` : ''}
       ${isSD(jar) ? sourdoughPanels(jar, now) : jar.starter ? starterControls(jar, now) : `<div class="action-pair">
         <button class="btn big${p.stage !== 'active' ? ' primary' : ''}" data-action="taste" data-id="${jar.id}">🥄 ${t('doTaste')}</button>
-        <button class="btn big${['harvestReady', 'overdue'].includes(p.stage) ? ' primary' : ''}" data-action="harvest" data-id="${jar.id}">🧺 ${t('doHarvest')}</button>
+        <button class="btn big${['harvestReady', 'overdue'].includes(p.stage) ? ' primary' : ''}" data-action="harvest" data-id="${jar.id}">${jar.blend ? t('doBlend') : `🧺 ${t('doHarvest')}`}</button>
       </div>`}
       ${nextTpl && p.stage !== 'active' ? `<section class="panel"><p>${t('nextPhaseText')}</p><button class="btn" data-action="phase" data-id="${jar.id}">🍾 ${t('nextPhase', { name: esc(tl(nextTpl.name)) })}</button></section>` : ''}
       ${jar.veg ? `<p class="note">🪨 ${t('vegTipShort')}</p>` : ''}
     ` : `
       <section class="panel">
         <dl class="rows">
-          ${row(t('harvested'), fmtDate(Date.parse(jar.harvestedAt)))}
+          ${row(t(jar.blend ? 'bottled' : 'harvested'), fmtDate(Date.parse(jar.harvestedAt)))}
           ${row(t('duration'), fmtDuration((Date.parse(jar.harvestedAt) - Date.parse(jar.startedAt)) / HOUR))}
           ${jar.status === 'fridge' ? row('❄️', t('bestBefore', { d: fmtDate(Date.parse(jar.bestBefore)) })) : ''}
           ${jar.rating ? row('★', `<span aria-label="${jar.rating}/5" class="stars-inline">${stars(jar.rating)}</span>`) : ''}
@@ -1633,12 +1641,12 @@ function dialogTaste(jar) {
     ${obsInputs()}
     ${photoField()}
     <p class="field-label">${t('tasteDecision')}</p>
-    <div class="modal-actions two"><button class="btn big" value="keep">⏳ ${t('keepGoing')}</button><button class="btn primary big" value="harvest">🧺 ${t('harvestNow')}</button></div>`,
+    <div class="modal-actions two"><button class="btn big" value="keep">⏳ ${t('keepGoing')}</button><button class="btn primary big" value="harvest">${jar.blend ? t('doBlend') : `🧺 ${t('harvestNow')}`}</button></div>`,
   async (form, decision) => {
     const entry = await entryFromForm(form, 'taste');
     entry.decision = decision;
     updateJar(jar.id, (j) => ({ ...j, log: [...j.log, entry] }));
-    if (decision === 'harvest' && !(entry.obs?.mold || entry.obs?.offSmell)) setTimeout(() => dialogHarvest(jarById(jar.id), entry.taste), 0);
+    if (decision === 'harvest' && !(entry.obs?.mold || entry.obs?.offSmell)) setTimeout(() => (jar.blend ? dialogBlend : dialogHarvest)(jarById(jar.id), entry.taste), 0);
     else setTimeout(() => maybeSafetyAlert(entry), 0);
   });
 }
@@ -1657,9 +1665,37 @@ function dialogLog(jar, kind) {
   });
 }
 
+// Sauzen: pureren met een checklist per recept, daarna bottelen (= oogsten).
+const DEFAULT_BLEND = ['drain', 'blend', 'strain', 'bottle'];
+function blendSteps(jar) {
+  const steps = jarTpl(jar).blend || DEFAULT_BLEND;
+  const solids = jar.vegG || Math.round((jar.volumeL || 1) * 600);
+  const r5 = (x) => Math.max(5, Math.round(x / 5) * 5);
+  const g = `${r5(solids * 0.1)}–${r5(solids * 0.2)}`;
+  return steps.map((x) => (typeof x === 'string' ? t(`bl_${x}`, { g }) : tl(x)));
+}
+
+function dialogBlend(jar, rating = null) {
+  const steps = blendSteps(jar);
+  openModal(`${modalHead('', `${t('blendTitle')}: ${esc(jar.name)}`, t('blendText'))}
+    <p class="field-label">${t('blendSteps')}</p>
+    <ol class="blend-steps">${steps.map((x, i) => `<li><label class="blend-step"><input type="checkbox" name="step" value="${i}"><span class="num">${String(i + 1).padStart(2, '0')}</span><span class="blend-text">${esc(x)}</span></label></li>`).join('')}</ol>
+    ${noteField()}
+    ${photoField()}
+    <div class="modal-actions"><button class="btn primary big" value="ok">${t('toBottle')} →</button></div>`,
+  async (form) => {
+    const open = [...form.querySelectorAll('input[name=step]')].filter((x) => !x.checked).length;
+    if (open && !confirm(t('blendNotDone', { n: open }))) return true;
+    const e = await entryFromForm(form, 'event');
+    const entry = { id: e.id, at: e.at, kind: 'event', event: 'blend', text: e.text, photo: e.photo };
+    updateJar(jar.id, (j) => ({ ...j, log: [...j.log, entry] }), { rerender: false });
+    setTimeout(() => dialogHarvest(jarById(jar.id), rating), 0);
+  });
+}
+
 function dialogHarvest(jar, rating = null) {
   const bb = Date.now() + jar.fridgeDays * DAY;
-  openModal(`${modalHead('🧺', `${t('harvestTitle')}: ${esc(jar.name)}`, t('harvestText'))}
+  openModal(`${modalHead('🧺', `${t(jar.blend ? 'bottleTitle' : 'harvestTitle')}: ${esc(jar.name)}`, t(jar.blend ? 'bottleText' : 'harvestText'))}
     <div class="create-hero">${character(jar.species, 'retired', { size: 110, avatar: jar.avatar })}</div>
     <div class="stat-row two">
       <div class="stat"><span class="stat-label">${t('duration')}</span><span class="stat-value">${fmtDuration((Date.now() - Date.parse(jar.startedAt)) / HOUR)}</span></div>
@@ -1667,7 +1703,7 @@ function dialogHarvest(jar, rating = null) {
     </div>
     <p class="field-label center">${t('rating')}</p>
     <div class="center">${ratingInput('rating', rating || 0)}</div>
-    <div class="modal-actions"><button class="btn primary big" value="ok">❄️ ${t('confirmHarvest')}</button></div>`,
+    <div class="modal-actions"><button class="btn primary big" value="ok">❄️ ${t(jar.blend ? 'confirmBottle' : 'confirmHarvest')}</button></div>`,
   (form) => {
     const r = Number([...form.elements.rating].find((x) => x.checked)?.value || 0) || null;
     const before = fermidex(state.jars);
@@ -1980,7 +2016,7 @@ document.addEventListener('click', async (e) => {
   switch (action) {
     case 'burp': doBurp(id); break;
     case 'taste': dialogTaste(jar); break;
-    case 'harvest': dialogHarvest(jar); break;
+    case 'harvest': (jar.blend ? dialogBlend : dialogHarvest)(jar); break;
     case 'replay': replayUnlock(el.dataset.key); break;
     case 'note': dialogLog(jar, 'note'); break;
     case 'obs': dialogLog(jar, 'obs'); break;
@@ -2053,7 +2089,7 @@ document.addEventListener('change', async (e) => {
     try {
       const data = normalize(JSON.parse(await el.files[0].text()));
       if (!Array.isArray(data.jars)) throw new Error('bad');
-      state = data;
+      state = migrateBlend(data);
       setLang(state.settings.lang);
       persist();
       render();
