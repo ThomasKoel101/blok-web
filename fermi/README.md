@@ -19,6 +19,7 @@ Redactioneel en rustig: linnen, klei en inkt met één pekelgroen accent (donker
 Grote strakke koppen in het systeemlettertype (SF Pro op iPhone, Roboto op Android), kleine labels in kapitalen,
 lijnen in plaats van kaartjes en zwarte of omlijnde pil-knoppen. Karakters staan op kleitegels en zijn grijs in
 rust: kleur betekent dat een potje aandacht vraagt. Emoji worden niet gebruikt in koppen en knoppen.
+Het logo is een linnen F met drie belletjes op pekelgroen (`icon.svg`, `icons/`).
 
 ## Installeren op je telefoon
 
