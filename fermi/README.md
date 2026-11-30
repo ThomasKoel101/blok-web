@@ -13,6 +13,13 @@ npm test         # unit-tests van de fermentatielogica
 
 Open http://localhost:8080. Onder **Meer → Demo-potjes laden** zie je alle stemmingen direct.
 
+## Stijl
+
+Redactioneel en rustig: linnen, klei en inkt met één pekelgroen accent (donkere modus: nacht, turf en krijt).
+Grote strakke koppen in het systeemlettertype (SF Pro op iPhone, Roboto op Android), kleine labels in kapitalen,
+lijnen in plaats van kaartjes en zwarte of omlijnde pil-knoppen. Karakters staan op kleitegels en zijn grijs in
+rust: kleur betekent dat een potje aandacht vraagt. Emoji worden niet gebruikt in koppen en knoppen.
+
 ## Installeren op je telefoon
 
 Fermi is een installeerbare PWA. Zet de map `fermi/` op een HTTPS-host (bijv. GitHub Pages, Vercel of Netlify)

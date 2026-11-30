@@ -103,6 +103,7 @@ function render() {
     return;
   }
   main.innerHTML = (views[parts[0]] || views.today)();
+  stripEmoji(main);
   document.querySelectorAll('.tabbar a').forEach((a) => {
     const active = a.dataset.tab === (['jar', 'measure', 'bake'].includes(parts[0]) ? 'shelf' : parts[0] === 'custom' ? 'new' : parts[0] || 'today');
     a.classList.toggle('active', active);
@@ -121,7 +122,10 @@ function render() {
 
 function jarChar(jar, now, size = 96) {
   const m = mood(jar, now);
-  return character(jar.species, m, { bloat: bloat(jar, now), lid: jar.action === 'burp', size, label: `${jar.name}: ${moodText(jar, m)}`, avatar: jar.avatar });
+  // Kleur betekent aandacht: zonder taak staat het karakter in grijstinten.
+  const calm = jar.status !== 'active' || (!tasks(jar, now).length && m !== 'peak');
+  const svg = character(jar.species, m, { bloat: bloat(jar, now), lid: jar.action === 'burp', size, label: `${jar.name}: ${moodText(jar, m)}`, avatar: jar.avatar });
+  return calm ? svg.replace('class="char ', 'class="char calm ') : svg;
 }
 
 function stageText(jar, now) {
@@ -146,67 +150,94 @@ function taskButton(jar, task) {
 
 const stars = (n) => (n ? '★'.repeat(n) + '☆'.repeat(5 - n) : '');
 
-const header = (title, back) => `<header class="view-head">${back ? `<a class="back" href="${back}" aria-label="${t('back')}">‹</a>` : ''}<h1>${esc(title)}</h1></header>`;
+// Redactionele kop: klein label, grote titel (met punt als die nog geen leesteken heeft) en een inleiding.
+const withStop = (title) => (/[.!?…]$/.test(title) ? title : `${title}.`);
+const header = (title, back, { eyebrow = '', lead = '' } = {}) => `<header class="view-head">
+  ${back ? `<a class="back" href="${back}">${t('back')}</a>` : ''}
+  ${eyebrow ? `<p class="eyebrow">${eyebrow}</p>` : ''}
+  <h1>${esc(withStop(title))}</h1>
+  ${lead ? `<p class="lead">${lead}</p>` : ''}
+</header>`;
+
+// Emoji horen niet bij de nieuwe stijl: weghalen uit koppen, knoppen en tekst (niet uit karakters, badges of sterren).
+const EMOJI = /(\p{Extended_Pictographic}(\uFE0F|\u200D\p{Extended_Pictographic})*)\s?/gu;
+function stripEmoji(root) {
+  if (!root) return;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  for (const n of nodes) {
+    if (!EMOJI.test(n.nodeValue)) continue;
+    EMOJI.lastIndex = 0;
+    if (n.parentElement?.closest('svg, .badge-tile, .stars, .stars-inline, textarea, .keep-emoji')) continue;
+    n.nodeValue = n.nodeValue.replace(EMOJI, '');
+  }
+}
 
 // ---------- Vandaag (F5) ----------
+
+// Getallen als woord in koppen ("Drie potjes vragen aandacht.").
+const numWord = (n) => (n <= 10 ? t('numWords').split(',')[n] : String(n));
+const cap = (x) => x.charAt(0).toUpperCase() + x.slice(1);
+
+// Taak in gewone taal: "Burpen · 16 uur te laat", "Proeven", "Oogstklaar".
+function taskText(task, now) {
+  const label = taskLabel(task.type);
+  if (task.lateH !== undefined && task.lateH > 0.25) return `${label} · ${t('lateBy', { t: fmtDuration(task.lateH) })}`;
+  if (task.dueAt > now) return `${label} · ${fmtWhen(task.dueAt, now)}`;
+  return label;
+}
 
 function viewToday(now) {
   const active = state.jars.filter((j) => j.status === 'active');
   const streak = burpStreak(state.jars, now);
-  const dateLine = `<p class="eyebrow date-line">${fmtLongDate(now)}</p>`;
+  const eyebrow = `${t('todayTitle')} · ${fmtLongDate(now)}`;
   if (!active.length) {
-    return `${header(t('todayTitle'))}${dateLine}
+    return `${header(t('todayEmptyHead'), null, { eyebrow, lead: t('todayEmpty') })}
       <section class="panel empty">
-        <div class="empty-chars">${character('sauerkraut', 'sleepy', { size: 90 })}${character('kimchi', 'curious', { size: 90 })}${character('pickle', 'happy', { size: 90 })}</div>
-        <p>${t('todayEmpty')}</p>
+        <div class="empty-chars">${character('sauerkraut', 'sleepy', { size: 96 })}${character('kimchi', 'curious', { size: 96 })}${character('pickle', 'happy', { size: 96 })}</div>
         <a class="btn primary big" href="#/new">${t('startFirst')}</a>
       </section>`;
   }
   const { urgent, later, calm } = today(state.jars, now);
-  // Maximaal twee knoppen per kaart: de dringendste zorg plus proeven of oogsten.
-  const buttons = (jar, ts) => {
-    const list = [];
-    const care = ts.find((x) => CARE.includes(x.type));
-    if (care) list.push({ type: care.type, primary: true });
-    if (ts.some((x) => x.type === 'harvest' || x.type === 'overdue')) list.push({ type: 'harvest', primary: !care });
-    if (ts.some((x) => x.type === 'taste' || x.type === 'overdue')) list.push({ type: 'taste', primary: !list.length });
-    return list.slice(0, 2).map((x) => {
-      if (CARE.includes(x.type)) return `<button class="btn primary" data-action="${isSD(jar) ? 'sd-feed' : 'burp'}" data-id="${jar.id}">${careIcon(x.type)} ${verb(x.type)}</button>`;
-      return `<button class="btn${x.primary ? ' primary' : ''}" data-action="${x.type}" data-id="${jar.id}">${x.type === 'taste' ? '🥄' : '🧺'} ${t(x.type === 'taste' ? 'doTaste' : 'doHarvest')}</button>`;
-    }).join('');
-  };
-  const card = ({ jar, tasks: ts }) => `
-    <article class="task-card${ts.some((x) => x.urgent) ? ' urgent' : ''}">
-      <a class="task-top" href="#/jar/${jar.id}">
-        ${jarChar(jar, now, 64)}
-        <span class="task-who"><span class="task-name">${esc(jar.name)}</span><span class="task-sub">${esc(tl(jarTpl(jar).name))}</span></span>
-        <span class="chev" aria-hidden="true">›</span>
-      </a>
-      <div class="tasks">${ts.map((x) => taskLine(jar, x, now)).join('')}</div>
-      ${ts.some((x) => x.pressure) ? `<p class="note warn" role="alert">⚠️ ${t('pressureWarn')}</p>` : ''}
-      <div class="task-actions">${buttons(jar, ts)}</div>
-    </article>`;
-  const listRow = ({ jar, tasks: ts }) => `<a class="list-row" href="#/jar/${jar.id}">
-      ${jarChar(jar, now, 44)}
-      <span class="list-main"><span class="list-title">${esc(jar.name)}</span><span class="list-sub">${ts.length ? ts.map((x) => `${taskLabel(x.type)} · ${fmtWhen(x.dueAt, now)}`).join(', ') : stageText(jar, now)}</span></span>
+  const head = urgent.length === 0 ? t('todayHeadNone') : urgent.length === 1 ? t('todayHeadOne') : t('todayHeadMany', { n: cap(numWord(urgent.length)) });
+  const first = urgent[0];
+  const lead = first
+    ? `${t('todayLeadFirst', { name: esc(first.jar.name), task: taskText(first.tasks[0], now).toLowerCase() })}${urgent.length > 1 ? ` ${t('todayLeadThen', { names: urgent.slice(1, 3).map((x) => esc(x.jar.name)).join(` ${t('and')} `) })}` : ''}`
+    : t('todayLeadNone');
+  const row = ({ jar, tasks: ts }, i) => {
+    const tpl = jarTpl(jar);
+    const main = ts[0];
+    const urgentRow = ts.some((x) => x.urgent || x.late || x.type === 'overdue');
+    return `<a class="task-card task-top" href="#/jar/${jar.id}">
+      ${jarChar(jar, now, 72)}
+      <span class="task-who">
+        <span class="num">${i === null ? esc(tl(tpl.name)) : `${String(i + 1).padStart(2, '0')} / ${esc(tl(tpl.name))}`}</span>
+        <span class="task-name">${esc(jar.name)}</span>
+        <span class="task-status${urgentRow ? ' urgent' : ''}">${main ? taskText(main, now) : stageText(jar, now)}</span>
+      </span>
       <span class="chev" aria-hidden="true">›</span>
     </a>`;
-  return `${header(t('todayTitle'))}${dateLine}
-    <div class="stat-row summary">
-      <div class="stat${urgent.length ? ' late' : ''}"><span class="stat-label">${t('sumNow')}</span><span class="stat-value big">${urgent.length}</span></div>
-      <div class="stat"><span class="stat-label">${t('sumLater')}</span><span class="stat-value big">${later.length}</span></div>
-      <div class="stat"><span class="stat-label">${t('sumCalm')}</span><span class="stat-value big">${calm.length}</span></div>
-    </div>
-    ${streak >= 2 ? `<p class="note">🔥 ${t('streak', { n: streak })}</p>` : ''}
-    ${(() => {
-      const bj = state.jars.find((j) => j.bake);
-      const cur = bj && currentStep(bj.bake, now);
-      return bj ? `<a class="panel bake-banner" href="#/bake/run"><span class="list-icon" aria-hidden="true">🍞</span><span class="list-main"><span class="list-title">${t('b_section')}: ${cur ? t(`step_${cur.step.key}`) : t('bm_finished')}</span><span class="list-sub">${cur ? fmtWhen(cur.step.at, now) : ''}</span></span><span class="chev" aria-hidden="true">›</span></a>` : '';
-    })()}
-    ${urgent.length ? `<h2>${t('todayNeeds')}</h2><div class="card-stack">${urgent.map(card).join('')}</div>`
-      : `<section class="panel all-good">${character('sun', 'proud', { size: 80 })}<p>${t('todayAllGood')}</p></section>`}
-    ${later.length ? `<h2>${t('todayLater')}</h2><nav class="panel list">${later.map(listRow).join('')}</nav>` : ''}
-    ${calm.length ? `<h2>${t('todayCalm')}</h2><nav class="panel list">${calm.map(listRow).join('')}</nav>` : ''}`;
+  };
+  // Eén hoofdknop: de dringendste taak.
+  let cta = '';
+  if (first) {
+    const task = first.tasks[0];
+    const type = CARE.includes(task.type) ? task.type : task.type === 'taste' ? 'taste' : 'harvest';
+    const action = CARE.includes(type) ? (isSD(first.jar) ? 'sd-feed' : 'burp') : type;
+    const verbWord = type === 'taste' ? t('doTaste') : type === 'harvest' ? t('doHarvest') : type === 'check' ? t('ctaCheck') : taskLabel(type);
+    cta = `<button class="btn primary big today-cta" data-action="${action}" data-id="${first.jar.id}">${t('todayCta', { name: esc(first.jar.name), task: verbWord.toLowerCase() })}</button>`;
+  }
+  const bj = state.jars.find((j) => j.bake);
+  const cur = bj && currentStep(bj.bake, now);
+  return `${header(head, null, { eyebrow, lead })}
+    ${bj ? `<a class="bake-banner" href="#/bake/run"><span class="list-main"><span class="num">${t('b_section')}</span><span class="list-title">${cur ? t(`step_${cur.step.key}`) : t('bm_finished')}</span><span class="list-sub">${cur ? fmtWhen(cur.step.at, now) : ''}</span></span><span class="chev" aria-hidden="true">›</span></a>` : ''}
+    ${urgent.some((u) => u.tasks.some((x) => x.pressure)) ? `<p class="note warn" role="alert">${t('pressureWarn')}</p>` : ''}
+    <div class="row-head"><a href="#/shelf"><b>${t('allOnShelf')} →</b></a><span>${t('jarsCount', { n: active.length })}</span></div>
+    ${urgent.length ? `<div class="card-stack">${urgent.map((x, i) => row(x, i)).join('')}</div>${cta}` : ''}
+    ${later.length ? `<h2>${t('todayLater')}</h2><div class="card-stack">${later.map((x) => row(x, null)).join('')}</div>` : ''}
+    ${calm.length ? `<h2>${t('todayCalm')}</h2><div class="card-stack">${calm.map((x) => row(x, null)).join('')}</div>` : ''}
+    ${streak >= 2 ? `<p class="note">${t('streak', { n: streak })}</p>` : ''}`;
 }
 
 // ---------- Plank (T3) ----------
@@ -225,8 +256,7 @@ function viewShelf(now) {
       <span class="spot-status${task ? ' needs' : ''}">${task ? taskLabel(task.type) : stageText(jar, now)}</span>
     </a>`;
   };
-  return `${header(t('shelfTitle'))}
-    <p class="eyebrow">${active.length} ${active.length === 1 ? (getLang() === 'nl' ? 'potje' : 'jar') : (getLang() === 'nl' ? 'potjes' : 'jars')}${fridge.length ? ` · ${fridge.length} ❄️` : ''}</p>
+  return `${header(t('shelfTitle'), null, { eyebrow: `${t('jarsCount', { n: active.length })}${fridge.length ? ` · ${fridge.length} ${t('shelfFridge').toLowerCase()}` : ''}` })}
     <div class="shelf">
       ${active.length ? planks.map((r) => `<div class="plank"><div class="plank-items">${r.map(spot).join('')}</div><div class="plank-wood"></div></div>`).join('')
         : `<div class="plank"><div class="plank-items empty-plank"><p>${t('shelfEmpty')}</p><a class="btn primary" href="#/new">${t('startFirst')}</a></div><div class="plank-wood"></div></div>`}
@@ -243,12 +273,12 @@ function viewShelf(now) {
 const normText = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const tplSearchText = (tpl) => normText([tpl.name?.nl, tpl.name?.en, tpl.origin?.nl, tpl.origin?.en, tpl.character?.nl, tpl.character?.en, tpl.info?.nl, tpl.info?.en, tpl.kind && t(`kind_${tpl.kind}`)].join(' '));
 
-function tplCard(tpl) {
+function tplCard(tpl, i = null) {
   return `<article class="tpl-card" data-search="${esc(tplSearchText(tpl))}">
       <a class="tpl-main" href="#/new/${tpl.id}">
         ${character(tpl.species, 'happy', { size: 64, lid: tpl.action === 'burp', avatar: tpl.avatar })}
+        <span class="num">${Number.isInteger(i) ? `${String(i + 1).padStart(2, '0')} / ` : ''}${esc(tl(tpl.origin))}</span>
         <span class="tpl-name">${esc(tl(tpl.name))}</span>
-        <span class="muted small">${esc(tl(tpl.origin))}</span>
         <span class="tpl-meta"><span>${fmtRange(tpl.minH, tpl.maxH)}</span><span aria-label="${t(`difficulty_${tpl.difficulty}`)}">${'●'.repeat(tpl.difficulty)}${'○'.repeat(3 - tpl.difficulty)}</span></span>
       </a>
       ${tpl.custom ? '' : `<a class="tpl-info" href="#/template/${tpl.id}" aria-label="${t('info')}: ${esc(tl(tpl.name))}">i</a>`}
@@ -269,20 +299,19 @@ function viewNewPick(q) {
   const chip = (key, val, label) => `<a class="chip${q.get(key) === val ? ' on' : ''}" aria-pressed="${q.get(key) === val}" href="${link(key, val)}">${label}</a>`;
   const list = TEMPLATES.filter((x) => (!k || x.kind === k) && (!sp || speedOf(x) === sp) && (!d || String(x.difficulty) === d));
   const groups = KINDS.map((kind) => [kind, list.filter((x) => x.kind === kind)]).filter(([, l]) => l.length);
-  return `${header(t('newTitle'), '#/today')}
-    <p class="muted">${t('step', { n: 1 })} · ${t('pickTemplate')}</p>
+  return `${header(t('newHead'), null, { eyebrow: t('newTitle'), lead: t('newLead', { n: TEMPLATES.length }) })}
     <a class="card custom-card" href="#/custom">
       ${character('custom', 'happy', { size: 72, avatar: makeAvatar([makeItem('carrot', 300), makeItem('redcabbage', 500)], [SPICES[0], SPICES[6]], 7) })}
       <span><b>✨ ${t('customTitle')}</b><br><span class="muted small">${t('customCardSub')}</span></span>
     </a>
-    ${state.customTemplates.length ? `<h2>${t('myTemplates')}</h2><div class="tpl-grid">${state.customTemplates.map(tplCard).join('')}</div>` : ''}
+    ${state.customTemplates.length ? `<h2>${t('myTemplates')}</h2><div class="tpl-grid">${state.customTemplates.map((x) => tplCard(x)).join('')}</div>` : ''}
     <label class="sr" for="tpl-search">${t('searchTemplates')}</label>
-    <input id="tpl-search" type="search" autocomplete="off" placeholder="🔍 ${t('searchTemplates')}">
+    <input id="tpl-search" type="search" autocomplete="off" placeholder="${t('searchTemplates')}">
     <div class="filters" role="group" aria-label="${t('filterKind')}">${KINDS.map((x) => chip('k', x, t(`kind_${x}`))).join('')}</div>
     <div class="filters" role="group" aria-label="${t('filterSpeed')}">${SPEEDS.map((x) => chip('s', x, t(`speed_${x}`))).join('')}${[1, 2, 3].map((x) => chip('d', String(x), t(`difficulty_${x}`))).join('')}</div>
     <div id="tpl-groups">${groups.map(([kind, l]) => `<section class="tpl-group">
       <h2>${t(`kind_${kind}`)} <span class="count-muted">${l.length}</span></h2>
-      <div class="tpl-grid">${l.map(tplCard).join('')}</div>
+      <div class="tpl-grid">${l.map((x, i) => tplCard(x, i)).join('')}</div>
     </section>`).join('')}</div>
     <p id="tpl-empty" class="muted"${groups.length ? ' hidden' : ''}>${t('noResults')} <a href="#/custom">✨ ${t('customTitle')}</a></p>
     <p class="muted small">${t('templateDisclaimer')}</p>`;
@@ -369,7 +398,7 @@ function viewNewDetails(tplId, q, now) {
         <p class="eyebrow">${esc(tl(tpl.name))} · ${esc(tl(tpl.origin))}</p>
         <div class="name-field">
           <input name="name" required maxlength="40" value="${esc(v.name)}" aria-label="${t('fName')}">
-          <button type="button" class="btn icon" data-action="shuffle-name" aria-label="${t('fNameShuffle')}" title="${t('fNameShuffle')}">🎲</button>
+          <button type="button" class="btn icon" data-action="shuffle-name" aria-label="${t('fNameShuffle')}" title="${t('fNameShuffle')}">↻</button>
         </div>
         <p class="field-hint center">${t('tapToRename')}</p>
       </section>
@@ -587,15 +616,13 @@ function viewJar(id, now) {
   const nextTpl = jar.nextPhase ? tplById(jar.nextPhase) : null;
   const lastCare = jar.burps.length ? Date.parse(jar.burps[jar.burps.length - 1]) : null;
   const saltLow = saltWarning({ min: jar.saltMin ?? 0, max: 100 }, jar.saltPct) === 'low';
-  return `${header(jar.name, active ? '#/shelf' : '#/archive')}
-    <section class="jar-hero mood-bg-${m}">
+  return `${header(jar.name, active ? '#/shelf' : '#/archive', {
+      eyebrow: `${esc(tl(tpl.name))}${tpl.origin ? ` · ${esc(tl(tpl.origin))}` : ''}${jar.phase > 1 ? ` · F${jar.phase}` : ''}`,
+      lead: `${moodText(jar, m)}${active ? '' : ` · ${stageText(jar, now)}`}`,
+    })}
+    <section class="jar-hero">
       ${jar.photo ? `<img class="jar-photo" src="${jar.photo}" alt="">` : ''}
       ${jarChar(jar, now, 168)}
-      <div class="chip-row">
-        ${active ? '' : `<span class="pill stage-done">${stageText(jar, now)}</span>`}
-        <span class="pill soft">${moodText(jar, m)}</span>
-      </div>
-      <p class="eyebrow">${esc(tl(tpl.name))}${jar.phase > 1 ? ` · F${jar.phase}` : ''}</p>
     </section>
     ${flagged ? `<div class="safety-banner" role="alert"><strong>${t('moldAlert')}</strong><a href="#/safety">${t('openChecker')} →</a></div>` : ''}
     ${active ? `
@@ -634,7 +661,7 @@ function viewJar(id, now) {
       <div class="panel-head"><h2 class="panel-title">${t('detailsTitle')}</h2>${active ? `<button class="btn small ghost" data-action="edit" data-id="${jar.id}">✏️ ${t('edit')}</button>` : ''}</div>
       <dl class="rows">
         ${row(t('started'), fmtDate(Date.parse(jar.startedAt), true))}
-        ${jar.saltPct !== null && jar.saltPct !== undefined ? row(t('salt'), `${jar.saltPct}%${jar.vegG || jar.waterG ? ` · ${saltGrams(jar.vegG, jar.waterG, jar.saltPct)} g` : ''}${saltLow ? ` <span class="tag danger">⚠️ &lt; ${jar.saltMin}%</span>` : ''}`) : ''}
+        ${jar.saltPct !== null && jar.saltPct !== undefined ? row(t('salt'), `${Number(jar.saltPct).toLocaleString(getLang())}%${jar.vegG || jar.waterG ? ` · ${saltGrams(jar.vegG, jar.waterG, jar.saltPct)} g` : ''}${saltLow ? ` <span class="tag danger">⚠️ &lt; ${jar.saltMin}%</span>` : ''}`) : ''}
         ${row(t('temp'), `${jar.ambientTemp ?? 20} °C`)}
         ${jar.volumeL ? row(t('volume'), `${jar.volumeL} L`) : ''}
         ${row(t('burpPlan'), esc(rhythmShort(jar)))}
@@ -871,13 +898,12 @@ const itemMeta = (i) => `${t(`cat_${i.category}`)} · ${t(`hard_${i.hardness}`)}
 
 function viewCustom(q, now) {
   if (!draft || (q.get('from') && draft.fromId !== q.get('from'))) draft = newDraft(q.get('from') ? jarById(q.get('from')) : null);
-  return `${header(t('customTitle'), '#/new')}
-    <p class="eyebrow">${t('customCardSub')}</p>
+  return `${header(t('customTitle'), '#/new', { lead: t('customCardSub') })}
     <form id="custom-form" class="form create" novalidate>
       <section class="panel">
         <h2 class="panel-title">🥕 ${t('cVeg')}</h2>
         <label class="sr" for="ing-search">${t('cVegSearch')}</label>
-        <input id="ing-search" type="search" autocomplete="off" value="${esc(draft.query)}" placeholder="🔍 ${getLang() === 'nl' ? 'Zoek, bijv. rode kool, wortel, appel' : 'Search, e.g. red cabbage, carrot, apple'}">
+        <input id="ing-search" type="search" autocomplete="off" value="${esc(draft.query)}" placeholder="${getLang() === 'nl' ? 'Zoek, bijv. rode kool, wortel, appel' : 'Search, e.g. red cabbage, carrot, apple'}">
         <div id="ing-suggest" class="suggest"></div>
         <ul id="ing-list" class="ing-rows"></ul>
         <p class="field-hint">${t('cVegHint')}</p>
@@ -993,7 +1019,7 @@ function renderAvatar() {
       <div id="avatar-preview" class="avatar-preview">${draft.items.length ? character('custom', 'happy', { size: 140, avatar: av, lid: !!p?.burpEveryH, label: draftName() }) : character('custom', 'sleepy', { size: 140, avatar: { shape: 'round', color: '#e6dac6', dots: [] } })}</div>
       <div class="name-field">
         <input id="c-name" maxlength="40" value="${esc(draftName())}" aria-label="${t('fName')}">
-        <button type="button" class="btn icon" data-action="custom-name" aria-label="${t('fNameShuffle')}" title="${t('fNameShuffle')}">🎲</button>
+        <button type="button" class="btn icon" data-action="custom-name" aria-label="${t('fNameShuffle')}" title="${t('fNameShuffle')}">↻</button>
       </div>
       <div class="avatar-tools">
         <label class="color-chip"><input type="color" id="c-color" value="${av.color}" aria-label="${t('cColor')}"><span>${t('cColor')}</span></label>
@@ -1010,6 +1036,7 @@ function updatePreview() {
 
 function renderCustomAll() {
   renderSuggest(); renderIngredients(); renderSpices(); renderPlan(); renderAvatar();
+  stripEmoji(document.getElementById('custom-form'));
 }
 
 function bindCustom() {
@@ -1436,9 +1463,10 @@ function bindBakePlan() {
       <h2>${t('b_steps')}</h2>
       <ol class="panel list step-list">${p.steps.map((s) => `<li class="list-row static${s.parallel ? ' parallel' : ''}">
         <span class="step-time"><b>${fmtTime(s.at)}</b><small>${fmtShortDate(s.at, now)}</small></span>
-        <span class="list-main"><span class="list-title">${s.night ? '🌙 ' : ''}${t(`step_${s.key}`)}</span><span class="list-sub">${s.durMin ? fmtDuration(s.durMin / 60) : ''}${s.folds ? ` · ${s.folds}× stretch & fold` : ''}</span></span>
+        <span class="list-main"><span class="list-title">${s.night ? `<span class="pill night-pill">${t('night')}</span> ` : ''}${t(`step_${s.key}`)}</span><span class="list-sub">${s.durMin ? fmtDuration(s.durMin / 60) : ''}${s.folds ? ` · ${s.folds}× stretch & fold` : ''}</span></span>
       </li>`).join('')}</ol>
       <div class="cta-space"></div>`;
+    stripEmoji(document.getElementById('bake-preview'));
     form.querySelector('[type=submit]').disabled = !p.ok;
   };
   form.addEventListener('input', update);
@@ -1474,7 +1502,7 @@ function viewBakeRun(now) {
   return `${header(t('b_section'), `#/jar/${jar.id}`)}
     <section class="panel bake-now${cur.due ? ' due' : ''}">
       <p class="eyebrow">${cur.due ? t('bm_now') : `${t('bm_next')} · ${fmtWhen(s.at, now)}`}</p>
-      <h2 class="bake-title">${s.night ? '🌙 ' : ''}${t(`step_${s.key}`)}</h2>
+      <h2 class="bake-title">${s.night ? `<span class="pill night-pill">${t('night')}</span> ` : ''}${t(`step_${s.key}`)}</h2>
       <div class="bake-clock">${clock}</div>
       <p class="bake-do">${stepAmounts(s)}</p>
       ${fold ? `<div class="fold-box">
@@ -1491,7 +1519,7 @@ function viewBakeRun(now) {
     </section>
     ${rest.length ? `<h2>${t('bm_remaining')}</h2><ol class="panel list step-list">${rest.map((x) => `<li class="list-row static${x.parallel ? ' parallel' : ''}">
       <span class="step-time"><b>${fmtTime(x.at)}</b><small>${fmtShortDate(x.at, now)}</small></span>
-      <span class="list-main"><span class="list-title">${x.night ? '🌙 ' : ''}${t(`step_${x.key}`)}</span><span class="list-sub">${x.durMin ? fmtDuration(x.durMin / 60) : ''}</span></span></li>`).join('')}</ol>` : ''}
+      <span class="list-main"><span class="list-title">${x.night ? `<span class="pill night-pill">${t('night')}</span> ` : ''}${t(`step_${x.key}`)}</span><span class="list-sub">${x.durMin ? fmtDuration(x.durMin / 60) : ''}</span></span></li>`).join('')}</ol>` : ''}
     <p class="center"><button class="btn danger small" data-action="bm-cancel" data-id="${jar.id}">${t('b_cancel')}</button></p>`;
 }
 
@@ -1547,6 +1575,7 @@ function viewHaveStarter(jar) {
 
 function openModal(html, onSubmit) {
   modal.innerHTML = `<form method="dialog" class="modal-body">${html}</form>`;
+  stripEmoji(modal);
   const form = modal.querySelector('form');
   form.addEventListener('submit', async (e) => {
     const submitter = e.submitter;
@@ -1700,6 +1729,7 @@ function doBurp(id) {
 let toastTimer;
 function toast(msg, undo) {
   toastEl.innerHTML = `<span>${esc(msg)}</span>${undo ? `<button class="btn small" type="button">${t('undo')}</button>` : ''}`;
+  stripEmoji(toastEl);
   toastEl.classList.add('show');
   if (undo) toastEl.querySelector('button').onclick = () => { undo(); toastEl.classList.remove('show'); };
   clearTimeout(toastTimer);
