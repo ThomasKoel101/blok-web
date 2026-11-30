@@ -67,6 +67,14 @@ draait geen service worker en kun je niet installeren.
 - **N1–N5**: offline (service worker, lokale opslag), aanmaken in 2 schermen, status altijd ook als tekst,
   NL en EN, CSV-export plus JSON-back-up/terugzetten.
 
+## Sauzen: pureren en bottelen
+
+Hot sauce, Ananas-hotsauce, Everyday hot sauce, Sriracha en harissa (`blend` in `templates.js`) worden na het
+fermenteren eerst gepureerd. In plaats van "Oogstklaar" staat er "Klaar om te pureren", met een melding op dat
+moment. Pureren opent een checklist per recept (afgieten, blenden met een richtlijn voor pekel in gram, recept-
+extra's, zeven, bottelen); daarna is bottelen het oogsten: koelkast, houdbaarheid en Fermidex. Sauzen die al
+fermenteerden krijgen de stap automatisch.
+
 ## Eigen ferment (E1–E10)
 
 Via **Nieuw → Eigen ferment** kies je zelf groenten en specerijen.

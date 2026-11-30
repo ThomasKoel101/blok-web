@@ -160,3 +160,20 @@ test('badges tonen voortgang', () => {
   assert.equal(b.world.missing.length, 4);
   assert.ok(b.streak7.value >= 3 && b.streak7.value < 7);
 });
+
+test('sauzen: klaar betekent pureren, bottelen logt "bottle"', async () => {
+  const { jarFromTemplate, tasks, harvest, HOUR } = await import('../js/logic.js');
+  const { TEMPLATES } = await import('../js/templates.js');
+  const tpl = TEMPLATES.find((x) => x.id === 'everydayhot');
+  const now = Date.now();
+  const jar = jarFromTemplate(tpl, { ambientTemp: 20 }, now - 0.9 * tpl.maxH * HOUR);
+  jar.burps = [new Date(now).toISOString()];
+  assert.equal(jar.blend, true);
+  assert.ok(tasks(jar, now).some((x) => x.type === 'blend'));
+  assert.ok(!tasks(jar, now).some((x) => x.type === 'harvest'));
+  assert.equal(harvest(jar, now).log.at(-1).event, 'bottle');
+  const kraut = jarFromTemplate(TEMPLATES.find((x) => x.id === 'sauerkraut'), {}, now - 0.9 * 42 * 24 * HOUR);
+  kraut.burps = [new Date(now).toISOString()];
+  assert.equal(kraut.blend, false);
+  assert.ok(tasks(kraut, now).some((x) => x.type === 'harvest'));
+});
