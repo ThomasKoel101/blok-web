@@ -7,6 +7,16 @@
   <meta name="description" content="Fermi: elk fermentatiepotje wordt een karakter dat laat zien wat het nodig heeft.">
   <meta name="theme-color" content="#F5F4F0" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#121211" media="(prefers-color-scheme: dark)">
+  <script>
+    // Donkere modus uit de instellingen meteen toepassen (voorkomt een flits bij het openen).
+    try {
+      const th = JSON.parse(localStorage.getItem('fermi.v1') || '{}').settings?.theme;
+      if (th === 'dark' || th === 'light') {
+        document.documentElement.dataset.theme = th;
+        document.querySelectorAll('meta[name=theme-color]').forEach((m) => { m.content = th === 'dark' ? '#121211' : '#F5F4F0'; });
+      }
+    } catch {}
+  </script>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">

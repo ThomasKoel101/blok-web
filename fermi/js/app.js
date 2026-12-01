@@ -21,6 +21,20 @@ function migrateBlend(s) {
   return s;
 }
 migrateBlend(state);
+
+// Donkere modus: 'auto' volgt de telefoon, 'dark' of 'light' is een eigen keuze.
+const darkQuery = window.matchMedia?.('(prefers-color-scheme: dark)');
+const isDark = () => (state.settings.theme === 'dark' || (state.settings.theme !== 'light' && !!darkQuery?.matches));
+function applyTheme() {
+  const th = state.settings.theme;
+  const root = document.documentElement;
+  if (th === 'dark' || th === 'light') root.dataset.theme = th; else delete root.dataset.theme;
+  document.querySelectorAll('meta[name=theme-color]').forEach((m) => {
+    m.content = th === 'dark' || th === 'light' ? (th === 'dark' ? '#121211' : '#F5F4F0') : (m.media.includes('dark') ? '#121211' : '#F5F4F0');
+  });
+}
+applyTheme();
+darkQuery?.addEventListener?.('change', () => { if (!state.settings.theme || state.settings.theme === 'auto') render(); });
 setLang(state.settings.lang);
 // Demo-potjes die vóór het demo-label geladen zijn herkennen: ze zijn allemaal op hetzelfde
 // moment aangemaakt en dragen de vaste demonamen. Zo kun je ze later weer verwijderen.
@@ -836,6 +850,9 @@ function viewMore() {
           ${field(t('quietTo'), `<input type="time" data-setting="quietEnd" value="${s.quietEnd}">`)}
         </div>
       </div>
+      <label class="list-row"><span class="list-icon" aria-hidden="true">◐</span><span class="list-main"><span class="list-title">${t('darkMode')}</span><span class="list-sub">${s.theme === 'dark' || s.theme === 'light' ? t('darkModeOwn') : t('darkModeAuto')}</span></span>
+        <span class="switch"><input type="checkbox" role="switch" data-action="theme-toggle"${isDark() ? ' checked' : ''}><span aria-hidden="true"></span></span></label>
+      ${s.theme === 'dark' || s.theme === 'light' ? `<div class="list-row static"><span class="list-icon" aria-hidden="true"></span><span class="list-main"><span class="list-sub">${t('darkModeFollowHint')}</span></span><button class="btn small ghost" data-action="theme-auto">${t('darkModeFollow')}</button></div>` : ''}
       <label class="list-row"><span class="list-icon" aria-hidden="true">⚠️</span><span class="list-main"><span class="list-title">${t('urgentInQuiet')}</span></span>
         <span class="switch"><input type="checkbox" role="switch" data-setting="urgentInQuiet"${s.urgentInQuiet ? ' checked' : ''}><span aria-hidden="true"></span></span></label>
     </section>
@@ -2056,6 +2073,7 @@ document.addEventListener('click', async (e) => {
     }
     case 'notif-enable': await notify.enable(); notify.scheduleAhead(state); render(); break;
     case 'notif-test': notify.test(); break;
+    case 'theme-auto': commit((st) => { st.settings.theme = 'auto'; }); applyTheme(); break;
     case 'install': if (installPrompt) { installPrompt.prompt(); await installPrompt.userChoice; installPrompt = null; render(); } break;
     case 'export-csv': dialogExport(`fermi-logboek-${new Date().toISOString().slice(0, 10)}.csv`, toCSV(state.jars), 'text/csv;charset=utf-8'); break;
     case 'export-json': dialogExport(`fermi-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(state, null, 1), 'application/json'); break;
@@ -2079,6 +2097,11 @@ document.addEventListener('click', async (e) => {
 
 document.addEventListener('change', async (e) => {
   const el = e.target;
+  if (el.dataset.action === 'theme-toggle') {
+    commit((s) => { s.settings.theme = el.checked ? 'dark' : 'light'; });
+    applyTheme();
+    return;
+  }
   if (el.dataset.setting) {
     const key = el.dataset.setting;
     const val = el.type === 'checkbox' ? el.checked : el.value;
@@ -2090,6 +2113,7 @@ document.addEventListener('change', async (e) => {
       const data = normalize(JSON.parse(await el.files[0].text()));
       if (!Array.isArray(data.jars)) throw new Error('bad');
       state = migrateBlend(data);
+      applyTheme();
       setLang(state.settings.lang);
       persist();
       render();
