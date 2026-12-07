@@ -75,6 +75,14 @@ moment. Pureren opent een checklist per recept (afgieten, blenden met een richtl
 extra's, zeven, bottelen); daarna is bottelen het oogsten: koelkast, houdbaarheid en Fermidex. Sauzen die al
 fermenteerden krijgen de stap automatisch.
 
+## Agenda (één tik)
+
+In elk lopend potje (geen starters) staat een blok **Agenda** met het proefmoment en het oogstmoment (bij sauzen:
+pureren), altijd om 15:00 op de eerste dag dat het zover is. "In agenda" opent Google Agenda met een ingevuld item
+(titel, tijd, recept, venster en een link terug naar het potje); daar tik je op Opslaan. "Andere agenda (.ics)"
+downloadt beide momenten als agendabestand. Verschuift een datum (bijv. door een andere temperatuur), dan staat
+er "verschoven" met een knop om hem opnieuw te zetten. Geen server en geen login; logica in `js/calendar.js`.
+
 ## Eigen ferment (E1–E10)
 
 Via **Nieuw → Eigen ferment** kies je zelf groenten en specerijen.

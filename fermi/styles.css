@@ -683,3 +683,10 @@ a.task-card.task-top { flex-direction: row; align-items: center; gap: 16px; text
 .blend-step .num { font-size: .75rem; letter-spacing: .04em; color: var(--muted); padding-top: 4px; }
 .blend-step .blend-text { line-height: 1.45; }
 .blend-step input:checked ~ .blend-text { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--line); }
+
+/* Agenda: proef- en oogstmoment met één tik in Google Agenda. */
+.cal-panel .list { border-top: 1px solid var(--line); margin-top: 8px; }
+.cal-panel .cal-row { border-bottom: 1px solid var(--line); }
+.cal-done { font-size: .75rem; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); white-space: nowrap; }
+.cal-shift { color: var(--alert); font-weight: 600; }
+.cal-panel .cal-ics { margin-top: 12px; align-self: flex-start; }

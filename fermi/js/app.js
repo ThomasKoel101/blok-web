@@ -11,6 +11,7 @@ import {
 } from './ingredients.js';
 import { load, save, normalize } from './store.js';
 import * as notify from './notify.js';
+import { calMoments, googleCalUrl, icsFile } from './calendar.js';
 import { RATIOS, feedAmounts, feedPhase, risePct, planBake, completeStep, extendStep, currentStep, foldState } from './sourdough.js';
 
 let state = load();
@@ -573,6 +574,42 @@ function entryHtml(jar, e) {
     <div class="entry-body"><div class="entry-head"><span class="entry-title">${title}</span><time>${when}</time></div>${extra}${e.photo ? `<img class="log-photo" src="${e.photo}" alt="">` : ''}</div></li>`;
 }
 
+// ---------- Agenda (één tik) ----------
+
+const calTitleKey = { taste: 'calEvTaste', harvest: 'calEvHarvest', blend: 'calEvBlend' };
+const calLabelKey = { taste: 'calTaste', harvest: 'calHarvest', blend: 'calBlend' };
+function calEvent(jar, m, now = Date.now()) {
+  const p = progress(jar, now);
+  const url = `${location.origin}${location.pathname}#/jar/${jar.id}`;
+  return {
+    uid: `${jar.id}-${m.kind}@fermi`, at: m.at, title: t(calTitleKey[m.kind], { name: jar.name }),
+    details: t('calDetails', { tpl: tl(jarTpl(jar).name), from: fmtShortDate(p.tasteAt), to: fmtShortDate(p.endAt), url }),
+  };
+}
+
+function calendarPanel(jar, now) {
+  const ms = calMoments(jar, now);
+  if (!ms.length) return '';
+  const done = jar.cal || {};
+  const rowHtml = (m) => {
+    const saved = done[m.kind];
+    const shifted = saved && saved !== m.at;
+    return `<div class="list-row static cal-row">
+      <span class="list-main"><span class="list-title">${t(calLabelKey[m.kind])}</span>
+        <span class="list-sub">${fmtShortDate(m.at)} · ${fmtTime(m.at)}${shifted ? ` · <b class="cal-shift">${t('calShifted')}</b>` : ''}</span></span>
+      ${saved && !shifted
+        ? `<span class="cal-done">${t('calAdded')}</span>`
+        : `<button class="btn small${shifted ? ' primary' : ''}" data-action="cal-add" data-kind="${m.kind}" data-id="${jar.id}">${t(shifted ? 'calAgain' : 'calAdd')}</button>`}
+    </div>`;
+  };
+  return `<section class="panel cal-panel">
+    <h2 class="panel-title">${t('calTitle')}</h2>
+    <p class="field-hint">${t('calLead')}</p>
+    <div class="list">${ms.map(rowHtml).join('')}</div>
+    <button class="btn ghost small cal-ics" data-action="cal-ics" data-id="${jar.id}">${t('calIcs')}</button>
+  </section>`;
+}
+
 function progressPanel(jar, now) {
   const p = progress(jar, now);
   const short = p.maxH < 48;
@@ -665,6 +702,7 @@ function viewJar(id, now) {
         <button class="btn big${['harvestReady', 'overdue'].includes(p.stage) ? ' primary' : ''}" data-action="harvest" data-id="${jar.id}">${jar.blend ? t('doBlend') : `🧺 ${t('doHarvest')}`}</button>
       </div>`}
       ${nextTpl && p.stage !== 'active' ? `<section class="panel"><p>${t('nextPhaseText')}</p><button class="btn" data-action="phase" data-id="${jar.id}">🍾 ${t('nextPhase', { name: esc(tl(nextTpl.name)) })}</button></section>` : ''}
+      ${calendarPanel(jar, now)}
       ${jar.veg ? `<p class="note">🪨 ${t('vegTipShort')}</p>` : ''}
     ` : `
       <section class="panel">
@@ -2028,6 +2066,20 @@ document.addEventListener('click', async (e) => {
     const form = document.getElementById('bake-form');
     form.elements.target.value = toLocalInput(Number(el.dataset.at));
     form.dispatchEvent(new Event('input'));
+    return;
+  }
+  if (action === 'cal-add' && jar) {
+    const m = calMoments(jar).find((x) => x.kind === el.dataset.kind);
+    if (!m) return;
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    window.open(googleCalUrl({ ...calEvent(jar, m), tz }), '_blank', 'noopener');
+    updateJar(jar.id, (j) => ({ ...j, cal: { ...(j.cal || {}), [m.kind]: m.at } }));
+    return;
+  }
+  if (action === 'cal-ics' && jar) {
+    const ms = calMoments(jar);
+    download(`fermi-${jar.name.replace(/[^\p{L}\p{N}]+/gu, '-').toLowerCase()}.ics`, icsFile(ms.map((m) => calEvent(jar, m))), 'text/calendar');
+    updateJar(jar.id, (j) => ({ ...j, cal: { ...(j.cal || {}), ...Object.fromEntries(ms.map((m) => [m.kind, m.at])) } }));
     return;
   }
   switch (action) {
