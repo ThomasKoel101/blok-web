@@ -2,11 +2,11 @@
 // en handelt aangetikte meldingen af.
 // Strategie: app-shell vooraf cachen; daarna "stale-while-revalidate": direct uit de
 // cache (snel en offline), en op de achtergrond de nieuwste versie ophalen.
-const CACHE = 'fermi-v22';
+const CACHE = 'fermi-v23';
 const ASSETS = [
   './', 'index.html', 'styles.css', 'manifest.json', 'icon.svg',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png',
-  'js/app.js', 'js/logic.js', 'js/templates.js', 'js/characters.js', 'js/i18n.js', 'js/store.js', 'js/notify.js', 'js/ingredients.js', 'js/sourdough.js',
+  'js/app.js', 'js/logic.js', 'js/templates.js', 'js/characters.js', 'js/i18n.js', 'js/store.js', 'js/notify.js', 'js/ingredients.js', 'js/sourdough.js', 'js/calendar.js',
 ];
 
 self.addEventListener('install', (e) => {
