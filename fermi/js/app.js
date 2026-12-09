@@ -226,9 +226,8 @@ function viewToday(now) {
   const { urgent, later, calm } = today(state.jars, now);
   const head = urgent.length === 0 ? t('todayHeadNone') : urgent.length === 1 ? t('todayHeadOne') : t('todayHeadMany', { n: cap(numWord(urgent.length)) });
   const first = urgent[0];
-  const lead = first
-    ? `${t('todayLeadFirst', { name: esc(first.jar.name), task: taskText(first.tasks[0], now, first.jar).toLowerCase() })}${urgent.length > 1 ? ` ${t('todayLeadThen', { names: urgent.slice(1, 3).map((x) => esc(x.jar.name)).join(` ${t('and')} `) })}` : ''}`
-    : t('todayLeadNone');
+  // Taken staan al in de lijst en op de knop: alleen een zin als er niets te doen is.
+  const lead = first ? '' : t('todayLeadNone');
   const row = ({ jar, tasks: ts }, i) => {
     const tpl = jarTpl(jar);
     const main = ts[0];
