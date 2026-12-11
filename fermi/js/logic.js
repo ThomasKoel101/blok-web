@@ -286,6 +286,7 @@ export function startNextPhase(jar, nextTpl, now = Date.now()) {
     ...jar,
     templateId: nextTpl.id,
     species: nextTpl.species,
+    avatar: nextTpl.avatar || null,
     startedAt: at,
     minH: nextTpl.minH,
     maxH: nextTpl.maxH,

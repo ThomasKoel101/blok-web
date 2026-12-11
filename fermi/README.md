@@ -40,7 +40,7 @@ draait geen service worker en kun je niet installeren.
 
 | Bestand | Inhoud |
 | --- | --- |
-| `js/templates.js` | 46 fermentatie-templates in 7 soorten (zuurdesem en ginger bug als starter: aanrecht of koelkast) (zout, duur, burp-ritme, uitleg, fouten), NL/EN |
+| `js/templates.js` | 48 fermentatie-templates in 7 soorten (zuurdesem en ginger bug als starter: aanrecht of koelkast) (zout, duur, burp-ritme, uitleg, fouten), NL/EN |
 | `js/logic.js` | Pure logica: status, burp-schema, stemming, urgentie, stil-uur, temperatuur, oogst, F2, badges, CSV |
 | `js/ingredients.js` | Eigen ferment: ingrediëntendatabase, specerijen met smaakhint, afleiding van methode/zout/duur/burp, veiligheidscheck, seizoen en avatar |
 | `js/characters.js` | SVG-karakter per soort (ook gegenereerde avatars); gezicht en extra's volgen de stemming |
@@ -74,6 +74,12 @@ fermenteren eerst gepureerd. In plaats van "Oogstklaar" staat er "Klaar om te pu
 moment. Pureren opent een checklist per recept (afgieten, blenden met een richtlijn voor pekel in gram, recept-
 extra's, zeven, bottelen); daarna is bottelen het oogsten: koelkast, houdbaarheid en Fermidex. Sauzen die al
 fermenteerden krijgen de stap automatisch.
+
+## Kombucha F2 met smaak
+
+Na kombucha F1 kies je bij "Kies een smaak" de tweede fase: **blauwe bes & hibiscus**, **citroengras & gember**
+(beide 2–4 dagen, elke dag burpen, met hoeveelheden per fles van 500 ml) of een eigen smaak (de vrije F2). Zelfde
+karakter, nieuwe klok en een eigen flesje. In `templates.js`: `nextPhases` op kombucha.
 
 ## Agenda (één tik)
 

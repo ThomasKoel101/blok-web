@@ -177,3 +177,21 @@ test('sauzen: klaar betekent pureren, bottelen logt "bottle"', async () => {
   assert.equal(kraut.blend, false);
   assert.ok(tasks(kraut, now).some((x) => x.type === 'harvest'));
 });
+
+test('kombucha: tweede fase met smaak, dagelijks burpen', async () => {
+  const { TEMPLATES } = await import('../js/templates.js');
+  const k = TEMPLATES.find((x) => x.id === 'kombucha');
+  assert.deepEqual(k.nextPhases, ['kbblueberry', 'kblemongrass', 'secondferment']);
+  const t0 = Date.now() - 10 * DAY;
+  for (const id of ['kbblueberry', 'kblemongrass']) {
+    const f2 = TEMPLATES.find((x) => x.id === id);
+    let j = jarFromTemplate(k, { name: 'Scoby Doo' }, t0);
+    j = startNextPhase(j, f2, t0 + 9 * DAY);
+    assert.equal(j.templateId, id);
+    assert.equal(j.name, 'Scoby Doo');
+    assert.equal(j.burp[0].everyH, 24);
+    assert.equal(j.pressure, true);
+    assert.equal(j.phase, 2);
+    assert.equal(tasks(j, t0 + 10 * DAY + 60e3)[0].type, 'burp');
+  }
+});

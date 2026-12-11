@@ -215,6 +215,8 @@ export const TEMPLATES = [
     salt: null, minH: 7 * H, maxH: 14 * H,
     action: 'none', burp: [],
     tasteEveryH: 48, fridgeDays: 30, nextPhase: 'secondferment',
+    // Tweede fase met een smaak naar keuze; 'secondferment' blijft de vrije variant.
+    nextPhases: ['kbblueberry', 'kblemongrass', 'secondferment'],
     character: { nl: 'Zwevende SCOBY', en: 'Floating SCOBY' },
     names: ['Scoby Doo', 'Zwevende Zus', 'Thee Theo', 'Moedertje', 'Kombu Kees'],
     info: {
@@ -729,6 +731,28 @@ export const TEMPLATES = [
     good: { nl: 'Lichtbruin tot goudgeel, zoet-hartige geur.', en: 'Light brown to golden, sweet and savoury smell.' },
     mistakes: { nl: 'Luchtzakken, te weinig zout aan het oppervlak, te natte erwten.', en: 'Air pockets, too little salt on the surface, chickpeas too wet.' },
   },
+  {
+    id: 'kbblueberry', species: 'bottleberry', continent: 'world', difficulty: 2, veg: false, pressure: true, f2: true,
+    name: { nl: 'Kombucha F2: blauwe bes & hibiscus', en: 'Kombucha F2: blueberry & hibiscus' }, origin: { nl: 'Wereldwijd', en: 'Worldwide' },
+    salt: null, minH: 2 * H, maxH: 4 * H,
+    action: 'burp', burp: [{ fromH: 0, everyH: 24 }], tasteEveryH: 24, fridgeDays: 30,
+    character: { nl: 'Paarse fles met bessen en een hibiscusbloem', en: 'Purple bottle with berries and a hibiscus flower' },
+    names: ['Blauwe Bessie', 'Hibi Hanna', 'Paarse Pien', 'Bes Bas', 'Bloesem Bo'],
+    info: { nl: 'Per fles van 500 ml: 30–40 g gekneusde blauwe bessen en 1 theelepel gedroogde hibiscus. Vul tot 2–3 cm onder de rand, sluit af en laat 2–4 dagen op kamertemperatuur staan. Daarna de koelkast in.', en: 'Per 500 ml bottle: 30–40 g crushed blueberries and 1 teaspoon dried hibiscus. Fill to 2–3 cm below the rim, seal and leave 2–4 days at room temperature. Then into the fridge.' },
+    good: { nl: 'Dieproze tot paarse kleur, een sis bij openen, fruitig en fris-zuur.', en: 'Deep pink to purple colour, a hiss when opened, fruity and tart.' },
+    mistakes: { nl: 'Niet burpen (bessen geven veel druk), te lang buiten de koelkast, te veel fruit. Zeef bij het inschenken.', en: 'Not burping (berries build a lot of pressure), too long out of the fridge, too much fruit. Strain when pouring.' },
+  },
+  {
+    id: 'kblemongrass', species: 'bottlelemon', continent: 'world', difficulty: 2, veg: false, pressure: true, f2: true,
+    name: { nl: 'Kombucha F2: citroengras & gember', en: 'Kombucha F2: lemongrass & ginger' }, origin: { nl: 'Wereldwijd', en: 'Worldwide' },
+    salt: null, minH: 2 * H, maxH: 4 * H,
+    action: 'burp', burp: [{ fromH: 0, everyH: 24 }], tasteEveryH: 24, fridgeDays: 30,
+    character: { nl: 'Lichtgele fles met een stengel citroengras', en: 'Pale yellow bottle with a stalk of lemongrass' },
+    names: ['Gember Gijs', 'Citro Cor', 'Zesty Zoë', 'Lemmy Gras', 'Pittige Puck'],
+    info: { nl: 'Per fles van 500 ml: 1 stengel gekneusd citroengras in stukjes en 10–15 g verse gember in dunne plakjes. Meer prik? Een theelepel suiker of honing erbij. Sluit af en laat 2–4 dagen op kamertemperatuur staan. Daarna de koelkast in.', en: 'Per 500 ml bottle: 1 stalk of bruised lemongrass in pieces and 10–15 g fresh ginger in thin slices. More fizz? Add a teaspoon of sugar or honey. Seal and leave 2–4 days at room temperature. Then into the fridge.' },
+    good: { nl: 'Lichtgeel, fris en pittig, met veel fijne bubbels.', en: 'Pale yellow, fresh and spicy, with lots of fine bubbles.' },
+    mistakes: { nl: 'Gember geeft snel veel druk: burp elke dag. Geraspte gember gaat sneller dan plakjes.', en: 'Ginger builds pressure fast: burp every day. Grated ginger works faster than slices.' },
+  },
 ];
 
 // Indeling op soort (hoofdfilter in de bibliotheek); werelddeel blijft label en Fermidex-groep.
@@ -737,7 +761,7 @@ const KIND_OF = {
   sauerkraut: 'veg', kimchi: 'veg', sproutkimchi: 'veg', curtido: 'veg', redkraut: 'veg', beetkraut: 'veg', sauerruben: 'veg', kkakdugi: 'veg', oikimchi: 'veg', suancai: 'veg',
   pickles: 'pickle', dillsour: 'pickle', lemons: 'pickle', carrotsticks: 'pickle', dillybeans: 'pickle', giardiniera: 'pickle', radish: 'pickle',
   hotsauce: 'sauce', pineapplehot: 'sauce', everydayhot: 'sauce', sriracha: 'sauce', salsa: 'sauce', harissa: 'sauce', honeygarlic: 'sauce', shiokoji: 'sauce',
-  kombucha: 'drink', secondferment: 'drink', kvass: 'drink', tepache: 'drink', waterkefir: 'drink', gingerbug: 'drink', gingerbeer: 'drink', beetkvass: 'drink', jun: 'drink',
+  kombucha: 'drink', secondferment: 'drink', kbblueberry: 'drink', kblemongrass: 'drink', kvass: 'drink', tepache: 'drink', waterkefir: 'drink', gingerbug: 'drink', gingerbeer: 'drink', beetkvass: 'drink', jun: 'drink',
   idli: 'grain', injera: 'grain', ogi: 'grain', sourdough: 'grain', kenkey: 'grain',
   milkkefir: 'dairy', yogurt: 'dairy', cremefraiche: 'dairy',
   miso: 'long', pumpkinmiso: 'long', gochujang: 'long', chickpeamiso: 'long',

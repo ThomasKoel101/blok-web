@@ -89,6 +89,25 @@ const S = {
       <path d="M42 50 C42 46 46 42 50 40" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".6"/>`,
     extra: '',
   },
+  // Kombucha F2 met smaak: zelfde fles, eigen kleur en garnering.
+  bottleberry: {
+    top: 10, faceY: 82, lidless: true,
+    body: `<path d="M50 14 H70 V34 C70 40 86 46 86 62 V106 C86 111 82 114 77 114 H43 C38 114 34 111 34 106 V62 C34 46 50 40 50 34Z" fill="#c9d8e4"/>
+      <path d="M36 66 H84 V106 C84 110 81 112 77 112 H43 C39 112 36 110 36 106Z" fill="#8a3f86" opacity=".9"/>
+      <rect x="47" y="8" width="26" height="10" rx="3" fill="#c0c7cc"/>
+      <g fill="#3d4f9a"><circle cx="46" cy="102" r="4.5"/><circle cx="56" cy="106" r="4"/><circle cx="74" cy="103" r="4.5"/></g>
+      <path d="M42 50 C42 46 46 42 50 40" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".6"/>`,
+    extra: `<g transform="translate(92 46)"><circle r="5" cx="0" cy="-6" fill="#e0457b"/><circle r="5" cx="6" cy="0" fill="#e0457b"/><circle r="5" cx="0" cy="6" fill="#e0457b"/><circle r="5" cx="-6" cy="0" fill="#e0457b"/><circle r="2.5" fill="#f5c542"/></g>`,
+  },
+  bottlelemon: {
+    top: 10, faceY: 82, lidless: true,
+    body: `<path d="M50 14 H70 V34 C70 40 86 46 86 62 V106 C86 111 82 114 77 114 H43 C38 114 34 111 34 106 V62 C34 46 50 40 50 34Z" fill="#cfe3c4"/>
+      <path d="M36 66 H84 V106 C84 110 81 112 77 112 H43 C39 112 36 110 36 106Z" fill="#e8d36a" opacity=".9"/>
+      <rect x="47" y="8" width="26" height="10" rx="3" fill="#c0c7cc"/>
+      <g fill="#f3e6b8" stroke="#c9a85a" stroke-width="1"><ellipse cx="48" cy="102" rx="6" ry="3"/><ellipse cx="70" cy="105" rx="5" ry="2.6"/></g>
+      <path d="M42 50 C42 46 46 42 50 40" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".6"/>`,
+    extra: `<path d="M90 70 C92 54 96 40 102 28" fill="none" stroke="#7fa64a" stroke-width="5" stroke-linecap="round"/><path d="M96 44 C100 40 106 38 110 38" fill="none" stroke="#9cc25e" stroke-width="3" stroke-linecap="round"/>`,
+  },
   cloud: {
     top: 36, faceY: 76,
     body: `<g fill="#f7f4ec" stroke="#e2dccd" stroke-width="2"><circle cx="40" cy="74" r="20"/><circle cx="80" cy="74" r="20"/><circle cx="60" cy="60" r="24"/><rect x="38" y="70" width="44" height="26" rx="12"/></g>
