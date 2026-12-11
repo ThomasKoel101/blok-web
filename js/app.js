@@ -676,7 +676,7 @@ function viewJar(id, now) {
   const lastCare = jar.burps.length ? Date.parse(jar.burps[jar.burps.length - 1]) : null;
   const saltLow = saltWarning({ min: jar.saltMin ?? 0, max: 100 }, jar.saltPct) === 'low';
   return `${header(jar.name, active ? '#/shelf' : '#/archive', {
-      eyebrow: `${esc(tl(tpl.name))}${tpl.origin ? ` · ${esc(tl(tpl.origin))}` : ''}${jar.phase > 1 ? ` · F${jar.phase}` : ''}`,
+      eyebrow: `${esc(tl(tpl.name))}${tpl.origin ? ` · ${esc(tl(tpl.origin))}` : ''}${jar.phase > 1 && !/F\d/.test(tl(tpl.name)) ? ` · F${jar.phase}` : ''}`,
       lead: `${moodText(jar, m)}${active ? '' : ` · ${stageText(jar, now)}`}`,
     })}
     <section class="jar-hero">
@@ -700,7 +700,9 @@ function viewJar(id, now) {
         <button class="btn big${p.stage !== 'active' ? ' primary' : ''}" data-action="taste" data-id="${jar.id}">🥄 ${t('doTaste')}</button>
         <button class="btn big${['harvestReady', 'overdue'].includes(p.stage) ? ' primary' : ''}" data-action="harvest" data-id="${jar.id}">${jar.blend ? t('doBlend') : `🧺 ${t('doHarvest')}`}</button>
       </div>`}
-      ${nextTpl && p.stage !== 'active' ? `<section class="panel"><p>${t('nextPhaseText')}</p><button class="btn" data-action="phase" data-id="${jar.id}">🍾 ${t('nextPhase', { name: esc(tl(nextTpl.name)) })}</button></section>` : ''}
+      ${nextTpl && p.stage !== 'active' ? (phaseOptions(jar).length > 1
+        ? `<section class="panel"><p>${t('nextPhaseFlavorText')}</p><button class="btn primary" data-action="phase-choose" data-id="${jar.id}">${t('chooseFlavor')}</button></section>`
+        : `<section class="panel"><p>${t('nextPhaseText')}</p><button class="btn" data-action="phase" data-id="${jar.id}">🍾 ${t('nextPhase', { name: esc(tl(nextTpl.name)) })}</button></section>`) : ''}
       ${calendarPanel(jar, now)}
       ${jar.veg ? `<p class="note">🪨 ${t('vegTipShort')}</p>` : ''}
     ` : `
@@ -1747,6 +1749,33 @@ function dialogBlend(jar, rating = null) {
   });
 }
 
+// Tweede fase met een smaak naar keuze (bijv. kombucha F1 → F2 blauwe bes & hibiscus).
+function phaseOptions(jar) {
+  const ids = tplById(jar.templateId)?.nextPhases || (jar.nextPhase ? [jar.nextPhase] : []);
+  return ids.map(tplById).filter(Boolean);
+}
+
+function dialogPhase(jar) {
+  const opts = phaseOptions(jar);
+  openModal(`${modalHead('', `${t('flavorTitle')}`, t('flavorText', { name: esc(jar.name) }))}
+    <div class="flavor-list" role="radiogroup">${opts.map((o, i) => `<label class="flavor">
+      <input type="radio" name="flavor" value="${o.id}"${i === 0 ? ' checked' : ''}>
+      <span class="flavor-char">${character(o.species, 'happy', { size: 64, avatar: o.avatar })}</span>
+      <span class="flavor-main"><span class="flavor-name">${esc(tl(o.f2 ? o.name : { nl: 'Eigen smaak', en: 'Your own flavour' }).replace(/^Kombucha F2: (.)/, (_, c) => c.toUpperCase()))}</span>
+        <span class="flavor-meta">${rhythmShort(o)} · ${fmtRange(o.minH, o.maxH)}</span></span>
+    </label>`).join('')}</div>
+    <p class="field-hint" id="flavor-info">${esc(tl(opts[0].info))}</p>
+    <div class="modal-actions"><button class="btn primary big" value="ok">${t('startF2')}</button></div>`,
+  (form) => {
+    const next = tplById(form.elements.flavor.value);
+    if (!next) return;
+    updateJar(jar.id, (j) => startNextPhase(j, next));
+    toast(t('ev_phase'));
+  });
+  const info = document.getElementById('flavor-info');
+  modal.querySelectorAll('input[name=flavor]').forEach((r) => r.addEventListener('change', () => { info.textContent = tl(tplById(r.value).info); }));
+}
+
 function dialogHarvest(jar, rating = null) {
   const bb = Date.now() + jar.fridgeDays * DAY;
   openModal(`${modalHead('🧺', `${t(jar.blend ? 'bottleTitle' : 'harvestTitle')}: ${esc(jar.name)}`, t(jar.blend ? 'bottleText' : 'harvestText'))}
@@ -2090,6 +2119,7 @@ document.addEventListener('click', async (e) => {
     case 'obs': dialogLog(jar, 'obs'); break;
     case 'edit': dialogEdit(jar); break;
     case 'save-template': dialogSaveTemplate(jar); break;
+    case 'phase-choose': dialogPhase(jar); break;
     case 'phase': {
       const next = tplById(jar.nextPhase);
       updateJar(id, (j) => startNextPhase(j, next));

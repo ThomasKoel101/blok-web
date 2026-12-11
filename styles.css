@@ -690,3 +690,20 @@ a.task-card.task-top { flex-direction: row; align-items: center; gap: 16px; text
 .cal-done { font-size: .75rem; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); white-space: nowrap; }
 .cal-shift { color: var(--alert); font-weight: 600; }
 .cal-panel .cal-ics { margin-top: 12px; align-self: flex-start; }
+
+/* Tweede fase: smaak kiezen. */
+.flavor-list { display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+.modal-body .flavor { display: grid; grid-template-columns: 24px 64px 1fr; gap: 14px; align-items: center; margin: 0; padding: 12px 0; border-bottom: 1px solid var(--line); font-weight: 400; cursor: pointer; }
+.modal-body .flavor input {
+  appearance: none; -webkit-appearance: none; box-sizing: border-box; width: 24px; height: 24px; min-height: 0; padding: 0; margin: 0;
+  border: 1.5px solid var(--muted); border-radius: 50%; background: transparent; display: grid; place-content: center; cursor: pointer;
+}
+.modal-body .flavor input::after { content: ''; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); transform: scale(0); transition: transform .15s; }
+.modal-body .flavor input:checked { border-color: var(--accent); }
+.modal-body .flavor input:checked::after { transform: scale(1); }
+.modal-body .flavor input:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.flavor-char { width: 64px; height: 64px; background: var(--tile); display: grid; place-items: center; }
+.flavor-char .char { width: 56px; height: 56px; }
+.flavor-main { display: flex; flex-direction: column; gap: 2px; }
+.flavor-name { font-weight: 600; font-size: 1rem; }
+.flavor-meta { color: var(--muted); font-size: .85rem; }
