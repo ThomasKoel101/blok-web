@@ -10,11 +10,12 @@ export const DEFAULT_SETTINGS = {
   urgentInQuiet: true,
 };
 
-const fresh = () => ({ version: 1, jars: [], customTemplates: [], settings: { ...DEFAULT_SETTINGS }, notified: {}, seenWelcome: false });
+const fresh = () => ({ version: 1, jars: [], customTemplates: [], flavors: [], settings: { ...DEFAULT_SETTINGS }, notified: {}, seenWelcome: false });
 
 export function normalize(data) {
   const s = { ...fresh(), ...(data || {}) };
   s.settings = { ...DEFAULT_SETTINGS, ...(s.settings || {}) };
+  s.flavors = s.flavors || [];
   s.jars = (s.jars || []).map((j) => ({ burps: [], log: [], history: [], ...j }));
   return s;
 }

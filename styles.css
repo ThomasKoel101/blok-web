@@ -707,3 +707,11 @@ a.task-card.task-top { flex-direction: row; align-items: center; gap: 16px; text
 .flavor-main { display: flex; flex-direction: column; gap: 2px; }
 .flavor-name { font-weight: 600; font-size: 1rem; }
 .flavor-meta { color: var(--muted); font-size: .85rem; }
+.modal-body .flavor { grid-template-columns: 24px 64px 1fr auto; }
+.flavor-char.plus { font-size: 1.8rem; font-weight: 300; color: var(--muted); }
+.flavor-del { width: 36px; height: 36px; font-size: .8rem; }
+.flavor-form { display: flex; flex-direction: column; gap: 12px; }
+.flavor-form[hidden], #flavor-info[hidden] { display: none; }
+.range-in { display: flex; align-items: center; gap: 8px; }
+.range-in input { width: 100%; min-width: 0; }
+.nowrap { white-space: nowrap; }

@@ -216,7 +216,7 @@ export const TEMPLATES = [
     action: 'none', burp: [],
     tasteEveryH: 48, fridgeDays: 30, nextPhase: 'secondferment',
     // Tweede fase met een smaak naar keuze; 'secondferment' blijft de vrije variant.
-    nextPhases: ['kbblueberry', 'kblemongrass', 'secondferment'],
+    nextPhases: ['kbblueberry', 'kblemongrass', 'kbcheong'],
     character: { nl: 'Zwevende SCOBY', en: 'Floating SCOBY' },
     names: ['Scoby Doo', 'Zwevende Zus', 'Thee Theo', 'Moedertje', 'Kombu Kees'],
     info: {
@@ -753,6 +753,17 @@ export const TEMPLATES = [
     good: { nl: 'Lichtgeel, fris en pittig, met veel fijne bubbels.', en: 'Pale yellow, fresh and spicy, with lots of fine bubbles.' },
     mistakes: { nl: 'Gember geeft snel veel druk: burp elke dag. Geraspte gember gaat sneller dan plakjes.', en: 'Ginger builds pressure fast: burp every day. Grated ginger works faster than slices.' },
   },
+  {
+    id: 'kbcheong', species: 'bottleamber', continent: 'asia', difficulty: 2, veg: false, pressure: true, f2: true,
+    name: { nl: 'Kombucha F2: cheong', en: 'Kombucha F2: cheong' }, origin: { nl: 'Korea-geïnspireerd', en: 'Korean-inspired' },
+    salt: null, minH: 2 * H, maxH: 3 * H,
+    action: 'burp', burp: [{ fromH: 0, everyH: 24 }], tasteEveryH: 24, fridgeDays: 30,
+    character: { nl: 'Amberkleurige fles met een schijfje citrus', en: 'Amber bottle with a slice of citrus' },
+    names: ['Cheong Chae', 'Yuja Yoon', 'Siroop Sora', 'Honing Hana', 'Zoete Seo'],
+    info: { nl: 'Per fles van 500 ml: 2–3 eetlepels cheong (Koreaanse fruitsiroop, bijv. yuja, citroen-gember of pruim), met een paar stukjes fruit. Roer los, vul tot 2–3 cm onder de rand en sluit af. 2–3 dagen op kamertemperatuur, daarna de koelkast in.', en: 'Per 500 ml bottle: 2–3 tablespoons of cheong (Korean fruit syrup, e.g. yuja, lemon-ginger or plum), with a few pieces of fruit. Stir in, fill to 2–3 cm below the rim and seal. 2–3 days at room temperature, then into the fridge.' },
+    good: { nl: 'Goudgeel, zoet-zuur en geurig, met veel prik.', en: 'Golden, sweet-tart and fragrant, with plenty of fizz.' },
+    mistakes: { nl: 'Cheong is veel suiker: dat geeft snel veel druk. Burp elke dag en niet te lang buiten de koelkast.', en: 'Cheong is a lot of sugar, which builds pressure fast. Burp every day and do not leave it out too long.' },
+  },
 ];
 
 // Indeling op soort (hoofdfilter in de bibliotheek); werelddeel blijft label en Fermidex-groep.
@@ -761,7 +772,7 @@ const KIND_OF = {
   sauerkraut: 'veg', kimchi: 'veg', sproutkimchi: 'veg', curtido: 'veg', redkraut: 'veg', beetkraut: 'veg', sauerruben: 'veg', kkakdugi: 'veg', oikimchi: 'veg', suancai: 'veg',
   pickles: 'pickle', dillsour: 'pickle', lemons: 'pickle', carrotsticks: 'pickle', dillybeans: 'pickle', giardiniera: 'pickle', radish: 'pickle',
   hotsauce: 'sauce', pineapplehot: 'sauce', everydayhot: 'sauce', sriracha: 'sauce', salsa: 'sauce', harissa: 'sauce', honeygarlic: 'sauce', shiokoji: 'sauce',
-  kombucha: 'drink', secondferment: 'drink', kbblueberry: 'drink', kblemongrass: 'drink', kvass: 'drink', tepache: 'drink', waterkefir: 'drink', gingerbug: 'drink', gingerbeer: 'drink', beetkvass: 'drink', jun: 'drink',
+  kombucha: 'drink', secondferment: 'drink', kbblueberry: 'drink', kblemongrass: 'drink', kbcheong: 'drink', kvass: 'drink', tepache: 'drink', waterkefir: 'drink', gingerbug: 'drink', gingerbeer: 'drink', beetkvass: 'drink', jun: 'drink',
   idli: 'grain', injera: 'grain', ogi: 'grain', sourdough: 'grain', kenkey: 'grain',
   milkkefir: 'dairy', yogurt: 'dairy', cremefraiche: 'dairy',
   miso: 'long', pumpkinmiso: 'long', gochujang: 'long', chickpeamiso: 'long',
