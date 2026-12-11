@@ -181,9 +181,9 @@ test('sauzen: klaar betekent pureren, bottelen logt "bottle"', async () => {
 test('kombucha: tweede fase met smaak, dagelijks burpen', async () => {
   const { TEMPLATES } = await import('../js/templates.js');
   const k = TEMPLATES.find((x) => x.id === 'kombucha');
-  assert.deepEqual(k.nextPhases, ['kbblueberry', 'kblemongrass', 'secondferment']);
+  assert.deepEqual(k.nextPhases, ['kbblueberry', 'kblemongrass', 'kbcheong']);
   const t0 = Date.now() - 10 * DAY;
-  for (const id of ['kbblueberry', 'kblemongrass']) {
+  for (const id of ['kbblueberry', 'kblemongrass', 'kbcheong']) {
     const f2 = TEMPLATES.find((x) => x.id === id);
     let j = jarFromTemplate(k, { name: 'Scoby Doo' }, t0);
     j = startNextPhase(j, f2, t0 + 9 * DAY);

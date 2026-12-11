@@ -62,7 +62,18 @@ const modal = document.getElementById('modal');
 const toastEl = document.getElementById('toast');
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const allTemplates = () => [...TEMPLATES, ...state.customTemplates];
+// Eigen F2-smaken (state.flavors) gedragen zich als template, afgeleid van de vrije F2.
+function flavorTemplate(f) {
+  const base = TEMPLATES.find((x) => x.id === 'secondferment');
+  return {
+    ...base, id: f.id, custom: true, f2: true, baseId: base.id, ownFlavor: true,
+    name: { nl: `Kombucha F2: ${f.name}`, en: `Kombucha F2: ${f.name}` },
+    origin: { nl: 'Eigen smaak', en: 'Your own flavour' },
+    info: { nl: f.recipe || '', en: f.recipe || '' },
+    minH: f.minD * 24, maxH: f.maxD * 24, burp: [{ fromH: 0, everyH: f.burpH }], tasteEveryH: 24,
+  };
+}
+const allTemplates = () => [...TEMPLATES, ...state.customTemplates, ...(state.flavors || []).map(flavorTemplate)];
 const tplById = (id) => allTemplates().find((x) => x.id === id);
 const jarById = (id) => state.jars.find((j) => j.id === id);
 // Eigen ferment-potjes hebben geen bibliotheek-template; die leiden we af uit het recept.
@@ -1751,29 +1762,71 @@ function dialogBlend(jar, rating = null) {
 
 // Tweede fase met een smaak naar keuze (bijv. kombucha F1 → F2 blauwe bes & hibiscus).
 function phaseOptions(jar) {
-  const ids = tplById(jar.templateId)?.nextPhases || (jar.nextPhase ? [jar.nextPhase] : []);
-  return ids.map(tplById).filter(Boolean);
+  const own = tplById(jar.templateId)?.nextPhases;
+  if (!own) return (jar.nextPhase ? [jar.nextPhase] : []).map(tplById).filter(Boolean);
+  return [...own.map(tplById), ...(state.flavors || []).filter((f) => !f.hidden).map(flavorTemplate)].filter(Boolean);
 }
 
 function dialogPhase(jar) {
   const opts = phaseOptions(jar);
-  openModal(`${modalHead('', `${t('flavorTitle')}`, t('flavorText', { name: esc(jar.name) }))}
-    <div class="flavor-list" role="radiogroup">${opts.map((o, i) => `<label class="flavor">
+  const flavorName = (o) => tl(o.name).replace(/^Kombucha F2: (.)/, (_, c) => c.toUpperCase());
+  const opt = (o, i) => `<label class="flavor">
       <input type="radio" name="flavor" value="${o.id}"${i === 0 ? ' checked' : ''}>
       <span class="flavor-char">${character(o.species, 'happy', { size: 64, avatar: o.avatar })}</span>
-      <span class="flavor-main"><span class="flavor-name">${esc(tl(o.f2 ? o.name : { nl: 'Eigen smaak', en: 'Your own flavour' }).replace(/^Kombucha F2: (.)/, (_, c) => c.toUpperCase()))}</span>
-        <span class="flavor-meta">${rhythmShort(o)} · ${fmtRange(o.minH, o.maxH)}</span></span>
-    </label>`).join('')}</div>
-    <p class="field-hint" id="flavor-info">${esc(tl(opts[0].info))}</p>
+      <span class="flavor-main"><span class="flavor-name">${esc(flavorName(o))}</span>
+        <span class="flavor-meta">${o.ownFlavor ? `${t('flavorOwnTag')} · ` : ''}${rhythmShort(o)} · <span class="nowrap">${fmtRange(o.minH, o.maxH)}</span></span></span>
+      ${o.ownFlavor ? `<button type="button" class="icon-btn small flavor-del" data-flavor-del="${o.id}" aria-label="${t('flavorDelete')}">✕</button>` : ''}
+    </label>`;
+  openModal(`${modalHead('', t('flavorTitle'), t('flavorText', { name: esc(jar.name) }))}
+    <div class="flavor-list" role="radiogroup">${opts.map(opt).join('')}
+      <label class="flavor new">
+        <input type="radio" name="flavor" value="new"${opts.length ? '' : ' checked'}>
+        <span class="flavor-char plus" aria-hidden="true">+</span>
+        <span class="flavor-main"><span class="flavor-name">${t('flavorNew')}</span><span class="flavor-meta">${t('flavorNewSub')}</span></span>
+      </label>
+    </div>
+    <p class="field-hint" id="flavor-info">${opts[0] ? esc(tl(opts[0].info)) : ''}</p>
+    <div class="flavor-form" id="flavor-form" hidden>
+      ${field(t('flavorName'), `<input name="fname" maxlength="40" placeholder="${t('flavorNamePh')}">`)}
+      ${field(t('flavorRecipe'), `<textarea name="frecipe" rows="3" placeholder="${t('flavorRecipePh')}"></textarea>`)}
+      <div class="field-grid">
+        ${field(t('flavorBurp'), `<select name="fburp"><option value="24" selected>${t('everyDay')}</option><option value="12">${t('everyNHours', { n: 12 })}</option></select>`)}
+        ${field(t('flavorDays'), `<span class="range-in"><input type="number" name="fmin" min="1" max="14" value="2" inputmode="numeric"> – <input type="number" name="fmax" min="1" max="21" value="4" inputmode="numeric"></span>`)}
+      </div>
+    </div>
     <div class="modal-actions"><button class="btn primary big" value="ok">${t('startF2')}</button></div>`,
   (form) => {
-    const next = tplById(form.elements.flavor.value);
+    const f = form.elements;
+    let next;
+    if (f.flavor.value === 'new') {
+      const name = f.fname.value.trim();
+      if (!name) { f.fname.focus(); f.fname.setAttribute('aria-invalid', 'true'); return true; }
+      const minD = Math.max(1, Number(f.fmin.value) || 2);
+      const flavor = { id: uid('flv'), name, recipe: f.frecipe.value.trim(), burpH: Number(f.fburp.value) || 24, minD, maxD: Math.max(minD, Number(f.fmax.value) || 4), createdAt: nowISO() };
+      commit((s) => { s.flavors = [...(s.flavors || []), flavor]; }, { rerender: false });
+      next = tplById(flavor.id);
+    } else next = tplById(f.flavor.value);
     if (!next) return;
     updateJar(jar.id, (j) => startNextPhase(j, next));
     toast(t('ev_phase'));
   });
   const info = document.getElementById('flavor-info');
-  modal.querySelectorAll('input[name=flavor]').forEach((r) => r.addEventListener('change', () => { info.textContent = tl(tplById(r.value).info); }));
+  const formBox = document.getElementById('flavor-form');
+  const sync = () => {
+    const v = modal.querySelector('input[name=flavor]:checked')?.value;
+    formBox.hidden = v !== 'new';
+    info.hidden = v === 'new';
+    if (v && v !== 'new') info.textContent = tl(tplById(v).info) || t('flavorNoRecipe');
+  };
+  modal.querySelectorAll('input[name=flavor]').forEach((r) => r.addEventListener('change', sync));
+  modal.querySelectorAll('[data-flavor-del]').forEach((b) => b.addEventListener('click', (e) => {
+    e.preventDefault();
+    const id = b.dataset.flavorDel;
+    // Verbergen, niet wissen: potjes met deze smaak blijven hun recept houden.
+    commit((s) => { s.flavors = s.flavors.map((x) => (x.id === id ? { ...x, hidden: true } : x)); }, { rerender: false });
+    dialogPhase(jar);
+  }));
+  sync();
 }
 
 function dialogHarvest(jar, rating = null) {

@@ -99,6 +99,14 @@ const S = {
       <path d="M42 50 C42 46 46 42 50 40" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".6"/>`,
     extra: `<g transform="translate(92 46)"><circle r="5" cx="0" cy="-6" fill="#e0457b"/><circle r="5" cx="6" cy="0" fill="#e0457b"/><circle r="5" cx="0" cy="6" fill="#e0457b"/><circle r="5" cx="-6" cy="0" fill="#e0457b"/><circle r="2.5" fill="#f5c542"/></g>`,
   },
+  bottleamber: {
+    top: 10, faceY: 82, lidless: true,
+    body: `<path d="M50 14 H70 V34 C70 40 86 46 86 62 V106 C86 111 82 114 77 114 H43 C38 114 34 111 34 106 V62 C34 46 50 40 50 34Z" fill="#e6dcc8"/>
+      <path d="M36 66 H84 V106 C84 110 81 112 77 112 H43 C39 112 36 110 36 106Z" fill="#e0962f" opacity=".9"/>
+      <rect x="47" y="8" width="26" height="10" rx="3" fill="#c0c7cc"/>
+      <path d="M42 50 C42 46 46 42 50 40" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".6"/>`,
+    extra: `<g transform="translate(94 50)"><circle r="11" fill="#f2c94c" stroke="#d9a520" stroke-width="2"/><path d="M0 -9 V9 M-9 0 H9 M-6 -6 L6 6 M6 -6 L-6 6" stroke="#fff3c4" stroke-width="1.6"/></g>`,
+  },
   bottlelemon: {
     top: 10, faceY: 82, lidless: true,
     body: `<path d="M50 14 H70 V34 C70 40 86 46 86 62 V106 C86 111 82 114 77 114 H43 C38 114 34 111 34 106 V62 C34 46 50 40 50 34Z" fill="#cfe3c4"/>
