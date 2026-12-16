@@ -171,6 +171,12 @@ test('sauzen: klaar betekent pureren, bottelen logt "bottle"', async () => {
   assert.equal(jar.blend, true);
   assert.ok(tasks(jar, now).some((x) => x.type === 'blend'));
   assert.ok(!tasks(jar, now).some((x) => x.type === 'harvest'));
+  // Sauzen die gepureerd worden: niet proeven tijdens het fermenteren.
+  const mid = jarFromTemplate(tpl, { ambientTemp: 20 }, now - (tpl.minH + 24) * HOUR);
+  assert.equal(progress(mid, now).stage, 'tasteReady');
+  mid.burps = [new Date(now).toISOString()];
+  assert.ok(!tasks(mid, now).some((x) => x.type === 'taste'));
+  assert.notEqual(mood(mid, now), 'curious');
   assert.equal(harvest(jar, now).log.at(-1).event, 'bottle');
   const kraut = jarFromTemplate(TEMPLATES.find((x) => x.id === 'sauerkraut'), {}, now - 0.9 * 42 * 24 * HOUR);
   kraut.burps = [new Date(now).toISOString()];

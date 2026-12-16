@@ -20,7 +20,7 @@ test('agenda: proeven en oogsten (pureren bij sauzen), niet voor starters', () =
   assert.deepEqual(calMoments(kraut, now).map((m) => m.kind), ['taste', 'harvest']);
   for (const m of calMoments(kraut, now)) assert.equal(new Date(m.at).getHours(), 15);
   const sauce = jarFromTemplate(TEMPLATES.find((x) => x.id === 'everydayhot'), {}, now);
-  assert.deepEqual(calMoments(sauce, now).map((m) => m.kind), ['taste', 'blend']);
+  assert.deepEqual(calMoments(sauce, now).map((m) => m.kind), ['blend']);
   const sd = jarFromTemplate(TEMPLATES.find((x) => x.id === 'sourdough'), {}, now);
   assert.equal(calMoments(sd, now).length, 0);
 });
