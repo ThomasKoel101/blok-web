@@ -2,7 +2,7 @@ import { TEMPLATES, CONTINENTS, KINDS, SPEEDS, speedOf, suggestName } from './te
 import {
   HOUR, DAY, starterPeak, starterFeedH, ratioPeakH, jarFromTemplate, saltGrams, saltWarning, progress, burpState, mood, bloat, tasks, today,
   tempFactor, harvest, startNextPhase, templateFromJar, fermidex, earnedBadges, burpStreak, toCSV,
-} from './logic.js';
+  addBurp, moveBurp, removeBurp, burpCheck } from './logic.js';
 import { character } from './characters.js';
 import { t, tl, setLang, getLang, LANGS, fmtDuration, fmtRange, fmtDate, fmtWhen, fmtShortDate, fmtLongDate, fmtTime, monthName } from './i18n.js';
 import {
@@ -580,8 +580,9 @@ function entryHtml(jar, e) {
     const obs = e.obs ? Object.entries(e.obs).filter(([, v]) => v).map(([k]) => `<span class="tag${['mold', 'offSmell'].includes(k) ? ' danger' : ''}">${t(`obs_${k}`)}</span>`).join('') : '';
     extra = `${e.text ? `<p class="entry-text">${esc(e.text)}</p>` : ''}${obs ? `<div class="entry-tags">${obs}</div>` : ''}`;
   }
+  const editable = e.kind === 'burp' && jar.status === 'active' && !isSD(jar);
   return `<li class="entry entry-${e.kind}"><span class="entry-dot" aria-hidden="true">${icon}</span>
-    <div class="entry-body"><div class="entry-head"><span class="entry-title">${title}</span><time>${when}</time></div>${extra}${e.photo ? `<img class="log-photo" src="${e.photo}" alt="">` : ''}</div></li>`;
+    <div class="entry-body"><div class="entry-head"><span class="entry-title">${title}</span><span class="entry-when"><time>${when}</time>${editable ? `<button class="link-btn" data-action="burp-edit" data-id="${jar.id}" data-at="${e.at}">${t('editTime')}</button>` : ''}</span></div>${extra}${e.photo ? `<img class="log-photo" src="${e.photo}" alt="">` : ''}</div></li>`;
 }
 
 // ---------- Agenda (één tik) ----------
@@ -705,6 +706,7 @@ function viewJar(id, now) {
             ? `<div class="stat late"><span class="stat-label">${t('lateLabel')}</span><span class="stat-value">${fmtDuration(Math.max(b.lateH, 0.02))}</span></div>`
             : `<div class="stat"><span class="stat-label">${t('nextLabel')}</span><span class="stat-value">${fmtWhen(b.dueAt, now)}</span></div>`}
         </div>
+        ${isSD(jar) ? '' : `<p class="care-past">${t('carePast')} <button class="link-btn" data-action="burp-past" data-id="${jar.id}">${t('carePastBtn')}</button></p>`}
         ${ts.some((x) => x.pressure) ? `<p class="note warn" role="alert">⚠️ ${t('pressureWarn')}</p>` : ''}
       </section>` : ''}
       ${isSD(jar) ? sourdoughPanels(jar, now) : jar.starter ? starterControls(jar, now) : `<div class="action-pair">
@@ -2047,6 +2049,50 @@ function dialogWelcome() {
 
 // ---------- Acties ----------
 
+// Vergeten te loggen: een burp met een eigen tijdstip toevoegen.
+function quickTimes(now = Date.now()) {
+  const at = (h, m = 0, dayOffset = 0) => { const d = new Date(now); d.setDate(d.getDate() + dayOffset); d.setHours(h, m, 0, 0); return d.getTime(); };
+  const out = [[t('ago1h'), now - HOUR], [t('ago3h'), now - 3 * HOUR]];
+  if (at(8) < now - HOUR) out.push([t('thisMorning'), at(8)]);
+  out.push([t('lastNight'), at(22, 0, -1)]);
+  return out;
+}
+
+function burpTimeDialog(jar, { title, sub, value, onSave, onRemove }) {
+  const now = Date.now();
+  openModal(`${modalHead('', title, sub)}
+    <div class="filters wrap quick-times">${quickTimes(now).map(([label, ms]) => `<button type="button" class="chip" data-quick="${toLocalInput(ms)}">${label}</button>`).join('')}</div>
+    ${field(t('whenField'), `<input type="datetime-local" name="at" value="${toLocalInput(value)}" max="${toLocalInput(now)}" required>`)}
+    <p class="note warn" id="burp-err" hidden></p>
+    <div class="modal-actions${onRemove ? ' two' : ''}">${onRemove ? `<button class="btn big danger-ghost" value="remove">${t('remove')}</button>` : ''}<button class="btn primary big" value="ok">${t('save')}</button></div>`,
+  (form, v) => {
+    if (v === 'remove') { onRemove(); return; }
+    const at = new Date(form.elements.at.value).getTime();
+    const err = Number.isNaN(at) ? 'future' : burpCheck(jar, at);
+    if (err) { const el = document.getElementById('burp-err'); el.textContent = t(err === 'future' ? 'errFuture' : 'errBeforeStart'); el.hidden = false; return true; }
+    onSave(at);
+  });
+  modal.querySelectorAll('[data-quick]').forEach((b) => b.addEventListener('click', () => {
+    modal.querySelector('input[name=at]').value = b.dataset.quick;
+    modal.querySelectorAll('[data-quick]').forEach((x) => x.classList.toggle('on', x === b));
+  }));
+}
+
+function dialogBurpPast(jar) {
+  burpTimeDialog(jar, {
+    title: t('pastTitle'), sub: `${esc(jar.name)} · ${verb(jar.action)}`, value: Date.now() - HOUR,
+    onSave: (at) => { updateJar(jar.id, (j) => addBurp(j, at)); toast(t('pastAdded', { verb: verb(jar.action), when: fmtWhen(at) })); },
+  });
+}
+
+function dialogBurpEdit(jar, iso) {
+  burpTimeDialog(jar, {
+    title: t('editBurpTitle'), sub: `${esc(jar.name)} · ${verb(jar.action)}`, value: Date.parse(iso),
+    onSave: (at) => { updateJar(jar.id, (j) => moveBurp(j, iso, at)); toast(t('burpMoved', { when: fmtWhen(at) })); },
+    onRemove: () => { updateJar(jar.id, (j) => removeBurp(j, iso)); toast(t('burpRemoved'), () => updateJar(jar.id, (j) => addBurp(j, Date.parse(iso)))); },
+  });
+}
+
 function doBurp(id) {
   const jar = jarById(id);
   if (!jar) return;
@@ -2165,6 +2211,8 @@ document.addEventListener('click', async (e) => {
   }
   switch (action) {
     case 'burp': doBurp(id); break;
+    case 'burp-past': dialogBurpPast(jar); break;
+    case 'burp-edit': dialogBurpEdit(jar, el.dataset.at); break;
     case 'taste': dialogTaste(jar); break;
     case 'harvest': (jar.blend ? dialogBlend : dialogHarvest)(jar); break;
     case 'replay': replayUnlock(el.dataset.key); break;

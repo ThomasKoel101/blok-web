@@ -715,3 +715,12 @@ a.task-card.task-top { flex-direction: row; align-items: center; gap: 16px; text
 .range-in { display: flex; align-items: center; gap: 8px; }
 .range-in input { width: 100%; min-width: 0; }
 .nowrap { white-space: nowrap; }
+
+/* Burps achteraf toevoegen of wijzigen. */
+.link-btn { background: none; border: 0; padding: 0; font: inherit; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.care-past { margin: 12px 0 0; font-size: .9rem; color: var(--muted); }
+.care-past .link-btn { font-weight: 600; }
+.entry-when { display: flex; align-items: baseline; gap: 10px; flex: none; }
+.entry-when .link-btn { font-size: .78rem; color: var(--muted); }
+.quick-times { margin: 0; }
+.btn.danger-ghost { background: transparent; color: var(--alert); border-color: var(--alert); }
