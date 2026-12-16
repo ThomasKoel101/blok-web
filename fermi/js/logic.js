@@ -266,6 +266,18 @@ export function dueNotifications(jars, now = Date.now(), settings = {}) {
   return out;
 }
 
+// Burps achteraf toevoegen, verplaatsen of verwijderen. De lijst blijft op tijd gesorteerd,
+// want burpState rekent vanaf de laatste.
+const sortBurps = (list) => [...new Set(list)].sort((a, b) => ts(a) - ts(b));
+export function burpCheck(jar, at, now = Date.now()) {
+  if (at > now + 60e3) return 'future';
+  if (at < ts(jar.startedAt) - 60e3) return 'beforeStart';
+  return null;
+}
+export const addBurp = (jar, at) => ({ ...jar, burps: sortBurps([...jar.burps, new Date(at).toISOString()]) });
+export const moveBurp = (jar, oldIso, at) => ({ ...jar, burps: sortBurps([...jar.burps.filter((b) => b !== oldIso), new Date(at).toISOString()]) });
+export const removeBurp = (jar, iso) => ({ ...jar, burps: jar.burps.filter((b) => b !== iso) });
+
 // F8: oogsten.
 export function harvest(jar, now = Date.now(), rating = null) {
   const at = new Date(now).toISOString();

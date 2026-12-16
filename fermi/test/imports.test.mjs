@@ -18,3 +18,9 @@ test('alle imports tussen modules bestaan', () => {
     }
   }
 });
+
+// Een syntaxfout in één module (bijv. een losse komma) laat de hele app niet starten.
+test('alle modules zijn geldige JavaScript', async () => {
+  const { execFileSync } = await import('node:child_process');
+  for (const f of files) execFileSync(process.execPath, ['--check', new URL(f, dir).pathname]);
+});

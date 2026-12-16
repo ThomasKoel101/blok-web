@@ -201,3 +201,21 @@ test('kombucha: tweede fase met smaak, dagelijks burpen', async () => {
     assert.equal(tasks(j, t0 + 10 * DAY + 60e3)[0].type, 'burp');
   }
 });
+
+test('burps achteraf toevoegen, verplaatsen en verwijderen', async () => {
+  const { addBurp, moveBurp, removeBurp, burpCheck } = await import('../js/logic.js');
+  const t0 = Date.now() - 5 * DAY;
+  let j = jarFromTemplate(T.sauerkraut, {}, t0);
+  j = addBurp(j, t0 + 3 * DAY);
+  j = addBurp(j, t0 + 1 * DAY); // vergeten burp, eerder in de tijd
+  assert.deepEqual(j.burps, [new Date(t0 + DAY).toISOString(), new Date(t0 + 3 * DAY).toISOString()]);
+  // De laatste burp bepaalt de volgende.
+  assert.equal(burpState(j, t0 + 4 * DAY).last, t0 + 3 * DAY);
+  j = moveBurp(j, j.burps[1], t0 + 4 * DAY);
+  assert.equal(burpState(j, t0 + 4.5 * DAY).last, t0 + 4 * DAY);
+  j = removeBurp(j, j.burps[0]);
+  assert.equal(j.burps.length, 1);
+  assert.equal(burpCheck(j, Date.now() + HOUR), 'future');
+  assert.equal(burpCheck(j, t0 - DAY), 'beforeStart');
+  assert.equal(burpCheck(j, t0 + DAY), null);
+});
