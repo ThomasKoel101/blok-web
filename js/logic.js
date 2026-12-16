@@ -151,7 +151,8 @@ export function starterPeak(jar, now = Date.now()) {
 }
 
 export function tasteState(jar, now = Date.now()) {
-  if (jar.status !== 'active' || jar.starter) return null;
+  // Sauzen die gepureerd worden proef je pas bij het pureren, niet tijdens het fermenteren.
+  if (jar.status !== 'active' || jar.starter || jar.blend) return null;
   const p = progress(jar, now);
   const lt = lastTaste(jar);
   const dueAt = lt && lt >= p.tasteAt ? lt + jar.tasteEveryH * HOUR : p.tasteAt;
@@ -175,7 +176,7 @@ export function mood(jar, now = Date.now()) {
   }
   if (p.stage === 'overdue') return 'tired';
   if (p.stage === 'harvestReady') return 'proud';
-  if (p.stage === 'tasteReady') return 'curious';
+  if (p.stage === 'tasteReady' && !jar.blend) return 'curious';
   if (p.elapsedH < Math.min(48, p.minH * 0.3)) return 'sleepy';
   return 'happy';
 }

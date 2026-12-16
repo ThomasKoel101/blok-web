@@ -20,7 +20,7 @@ export function calMoments(jar, now = Date.now()) {
   if (jar.status !== 'active' || jar.starter) return [];
   const p = progress(jar, now);
   const out = [];
-  if (p.tasteAt < p.harvestAt - HOUR) out.push({ kind: 'taste', at: atFixedHour(p.tasteAt, p.harvestAt) });
+  if (!jar.blend && p.tasteAt < p.harvestAt - HOUR) out.push({ kind: 'taste', at: atFixedHour(p.tasteAt, p.harvestAt) });
   out.push({ kind: jar.blend ? 'blend' : 'harvest', at: atFixedHour(p.harvestAt, p.endAt) });
   return out.filter((m) => m.at > now);
 }

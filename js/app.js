@@ -168,7 +168,7 @@ function stageText(jar, now) {
   if (jar.starter) return progress(jar, now).stage === 'active' ? t('starterEstablishing') : t(jar.location === 'fridge' ? 'loc_fridge' : 'loc_counter');
   return t(stageKey(jar, progress(jar, now).stage));
 }
-const stageKey = (jar, stage) => (stage === 'harvestReady' && jar.blend ? 'stage_blendReady' : `stage_${stage}`);
+const stageKey = (jar, stage) => (jar.blend && stage === 'harvestReady' ? 'stage_blendReady' : jar.blend && stage === 'tasteReady' ? 'stage_blendSoon' : `stage_${stage}`);
 
 function taskLine(jar, task, now) {
   let when = '';
@@ -614,7 +614,7 @@ function calendarPanel(jar, now) {
   };
   return `<section class="panel cal-panel">
     <h2 class="panel-title">${t('calTitle')}</h2>
-    <p class="field-hint">${t('calLead')}</p>
+    <p class="field-hint">${t(jar.blend ? 'calLeadBlend' : 'calLead')}</p>
     <div class="list">${ms.map(rowHtml).join('')}</div>
     <button class="btn ghost small cal-ics" data-action="cal-ics" data-id="${jar.id}">${t('calIcs')}</button>
   </section>`;
@@ -642,7 +642,7 @@ function progressPanel(jar, now) {
       <span><b>${t('msActive')}</b>${fmtShortDate(p.tasteAt, now)}–${fmtShortDate(p.endAt, now)}</span>
     </div>` : `<div class="milestones">
       <span><b>${t('msStart')}</b>${short ? fmtWhen(start, now) : fmtShortDate(start, now)}</span>
-      <span><b>${t('msTaste')}</b>${short ? fmtWhen(p.tasteAt, now) : fmtShortDate(p.tasteAt, now)}</span>
+      <span><b>${t(jar.blend ? 'msBlendFrom' : 'msTaste')}</b>${short ? fmtWhen(p.tasteAt, now) : fmtShortDate(p.tasteAt, now)}</span>
       <span><b>${t(jar.blend ? 'doBlend' : 'msHarvest')}</b>${short ? fmtWhen(p.harvestAt, now) : fmtShortDate(p.harvestAt, now)}</span>
     </div>`}
     ${jar.starter ? `<p class="field-hint">${t(sk(jar, 'starterEstablishHint'))}</p>` : ''}
@@ -708,8 +708,8 @@ function viewJar(id, now) {
         ${ts.some((x) => x.pressure) ? `<p class="note warn" role="alert">⚠️ ${t('pressureWarn')}</p>` : ''}
       </section>` : ''}
       ${isSD(jar) ? sourdoughPanels(jar, now) : jar.starter ? starterControls(jar, now) : `<div class="action-pair">
-        <button class="btn big${p.stage !== 'active' ? ' primary' : ''}" data-action="taste" data-id="${jar.id}">🥄 ${t('doTaste')}</button>
-        <button class="btn big${['harvestReady', 'overdue'].includes(p.stage) ? ' primary' : ''}" data-action="harvest" data-id="${jar.id}">${jar.blend ? t('doBlend') : `🧺 ${t('doHarvest')}`}</button>
+        ${jar.blend ? '' : `<button class="btn big${p.stage !== 'active' ? ' primary' : ''}" data-action="taste" data-id="${jar.id}">🥄 ${t('doTaste')}</button>`}
+        <button class="btn big${jar.blend ? ' wide' : ''}${['harvestReady', 'overdue'].includes(p.stage) ? ' primary' : ''}" data-action="harvest" data-id="${jar.id}">${jar.blend ? t('doBlend') : `🧺 ${t('doHarvest')}`}</button>
       </div>`}
       ${nextTpl && p.stage !== 'active' ? (phaseOptions(jar).length > 1
         ? `<section class="panel"><p>${t('nextPhaseFlavorText')}</p><button class="btn primary" data-action="phase-choose" data-id="${jar.id}">${t('chooseFlavor')}</button></section>`
