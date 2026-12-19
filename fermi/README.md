@@ -40,7 +40,7 @@ draait geen service worker en kun je niet installeren.
 
 | Bestand | Inhoud |
 | --- | --- |
-| `js/templates.js` | 49 fermentatie-templates in 7 soorten (zuurdesem en ginger bug als starter: aanrecht of koelkast) (zout, duur, burp-ritme, uitleg, fouten), NL/EN |
+| `js/templates.js` | 50 fermentatie-templates in 7 soorten (zuurdesem en ginger bug als starter: aanrecht of koelkast) (zout, duur, burp-ritme, uitleg, fouten), NL/EN |
 | `js/logic.js` | Pure logica: status, burp-schema, stemming, urgentie, stil-uur, temperatuur, oogst, F2, badges, CSV |
 | `js/ingredients.js` | Eigen ferment: ingrediëntendatabase, specerijen met smaakhint, afleiding van methode/zout/duur/burp, veiligheidscheck, seizoen en avatar |
 | `js/characters.js` | SVG-karakter per soort (ook gegenereerde avatars); gezicht en extra's volgen de stemming |
@@ -69,7 +69,7 @@ draait geen service worker en kun je niet installeren.
 
 ## Sauzen: pureren en bottelen
 
-Hot sauce, Ananas-hotsauce, Everyday hot sauce, Sriracha en harissa (`blend` in `templates.js`) worden na het
+Hot sauce, Ananas-hotsauce, Sinaasappel-chilisaus, Everyday hot sauce, Sriracha en harissa (`blend` in `templates.js`) worden na het
 fermenteren eerst gepureerd. In plaats van "Oogstklaar" staat er "Klaar om te pureren", met een melding op dat
 moment. Pureren opent een checklist per recept (afgieten, blenden met een richtlijn voor pekel in gram, recept-
 extra's, zeven, bottelen); daarna is bottelen het oogsten: koelkast, houdbaarheid en Fermidex. Sauzen die al

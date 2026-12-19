@@ -219,3 +219,9 @@ test('burps achteraf toevoegen, verplaatsen en verwijderen', async () => {
   assert.equal(burpCheck(j, t0 - DAY), 'beforeStart');
   assert.equal(burpCheck(j, t0 + DAY), null);
 });
+
+test('sinaasappel-chilisaus: saus die gepureerd wordt, met eigen karakter', async () => {
+  const { TEMPLATES } = await import('../js/templates.js');
+  const o = TEMPLATES.find((x) => x.id === 'orangechili');
+  assert.ok(o && o.blend && o.kind === 'sauce' && o.species === 'orangehot');
+});

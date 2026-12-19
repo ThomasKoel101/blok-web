@@ -188,6 +188,28 @@ export const TEMPLATES = [
     },
   },
   {
+    id: 'orangechili', species: 'orangehot', continent: 'world', difficulty: 2, veg: true,
+    blend: BLEND(XTRA('Blend er wat vers sinaasappelsap en rasp door, en eventueel een scheut azijn.', 'Blend in some fresh orange juice and zest, and a splash of vinegar if you like.')),
+    name: { nl: 'Sinaasappel-chilisaus', en: 'Orange chilli sauce' }, origin: { nl: 'Wereldwijd', en: 'Worldwide' },
+    salt: { def: 2.5, min: 2, max: 3.5 }, minH: 5 * H, maxH: 14 * H,
+    action: 'burp', burp: [{ fromH: 0, everyH: 12 }],
+    tasteEveryH: 48, fridgeDays: 120,
+    character: { nl: 'Pittige sinaasappel', en: 'Spicy orange' },
+    names: ['Oranje Otto', 'Sinas Sanne', 'Citrus Chris', 'Vurige Vera', 'Mandarijn Max'],
+    info: {
+      nl: 'Rode of oranje pepers met sinaasappelpartjes zonder wit, wortel, ui en knoflook in een pekel of droog gezouten, en na het fermenteren geblend met wat vers sap en rasp. Fris, fruitig en heet.',
+      en: 'Red or orange chillies with orange segments (pith removed), carrot, onion and garlic in a brine or dry-salted, blended after fermenting with some fresh juice and zest. Fresh, fruity and hot.',
+    },
+    good: {
+      nl: 'Snel actief door de suiker in de sinaasappel: veel bubbels in de eerste dagen, frisse zure citrusgeur.',
+      en: 'Quickly active thanks to the sugar in the orange: lots of bubbles in the first days, fresh sour citrus smell.',
+    },
+    mistakes: {
+      nl: 'Het witte vlies en de schil mee laten fermenteren (wordt bitter, rasp liever pas bij het blenden). Te veel sinaasappel geeft gist en alcohol. Vaak burpen, er komt veel druk.',
+      en: 'Fermenting the white pith and peel (turns bitter, add zest only when blending). Too much orange invites yeast and alcohol. Burp often, it builds a lot of pressure.',
+    },
+  },
+  {
     id: 'everydayhot', species: 'saucebottle', continent: 'world', difficulty: 1, veg: true,
     blend: BLEND(XTRA('Blend er een scheut azijn door, ongeveer 1 eetlepel per 250 ml saus.', 'Blend in a splash of vinegar, about 1 tablespoon per 250 ml of sauce.')),
     name: { nl: 'Everyday hotsauce', en: 'Everyday hot sauce' }, origin: { nl: 'Wereldwijd', en: 'Worldwide' },
@@ -771,7 +793,7 @@ export const KINDS = ['veg', 'pickle', 'sauce', 'drink', 'grain', 'dairy', 'long
 const KIND_OF = {
   sauerkraut: 'veg', kimchi: 'veg', sproutkimchi: 'veg', curtido: 'veg', redkraut: 'veg', beetkraut: 'veg', sauerruben: 'veg', kkakdugi: 'veg', oikimchi: 'veg', suancai: 'veg',
   pickles: 'pickle', dillsour: 'pickle', lemons: 'pickle', carrotsticks: 'pickle', dillybeans: 'pickle', giardiniera: 'pickle', radish: 'pickle',
-  hotsauce: 'sauce', pineapplehot: 'sauce', everydayhot: 'sauce', sriracha: 'sauce', salsa: 'sauce', harissa: 'sauce', honeygarlic: 'sauce', shiokoji: 'sauce',
+  hotsauce: 'sauce', pineapplehot: 'sauce', orangechili: 'sauce', everydayhot: 'sauce', sriracha: 'sauce', salsa: 'sauce', harissa: 'sauce', honeygarlic: 'sauce', shiokoji: 'sauce',
   kombucha: 'drink', secondferment: 'drink', kbblueberry: 'drink', kblemongrass: 'drink', kbcheong: 'drink', kvass: 'drink', tepache: 'drink', waterkefir: 'drink', gingerbug: 'drink', gingerbeer: 'drink', beetkvass: 'drink', jun: 'drink',
   idli: 'grain', injera: 'grain', ogi: 'grain', sourdough: 'grain', kenkey: 'grain',
   milkkefir: 'dairy', yogurt: 'dairy', cremefraiche: 'dairy',
