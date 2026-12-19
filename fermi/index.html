@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Fermi</title>
+  <meta name="description" content="Fermi: elk fermentatiepotje wordt een karakter dat laat zien wat het nodig heeft.">
+  <meta name="theme-color" content="#F5F4F0" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121211" media="(prefers-color-scheme: dark)">
+  <script>
+    // Donkere modus uit de instellingen meteen toepassen (voorkomt een flits bij het openen).
+    try {
+      const th = JSON.parse(localStorage.getItem('fermi.v1') || '{}').settings?.theme;
+      if (th === 'dark' || th === 'light') {
+        document.documentElement.dataset.theme = th;
+        document.querySelectorAll('meta[name=theme-color]').forEach((m) => { m.content = th === 'dark' ? '#121211' : '#F5F4F0'; });
+      }
+    } catch {}
+  </script>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Fermi">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip</a>
+  <main id="main" tabindex="-1"></main>
+  <nav class="tabbar" aria-label="Fermi">
+    <a href="#/today" data-tab="today"><span data-i18n="navToday">Vandaag</span></a>
+    <a href="#/shelf" data-tab="shelf"><span data-i18n="navShelf">Plank</span></a>
+    <a href="#/new" data-tab="new" ><span data-i18n="navNew">Nieuw</span></a>
+    <a href="#/dex" data-tab="dex"><span data-i18n="navDex">Fermidex</span></a>
+    <a href="#/more" data-tab="more"><span data-i18n="navMore">Meer</span></a>
+  </nav>
+  <dialog id="modal"></dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <noscript>Fermi heeft JavaScript nodig.</noscript>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
