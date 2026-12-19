@@ -24,6 +24,16 @@ const S = {
     extra: `<path d="M44 66 L54 70 M76 66 L66 70" stroke="#4a1a10" stroke-width="3" stroke-linecap="round"/>
       <g transform="translate(94 72) rotate(20)"><path d="M0 0 C8 4 9 18 2 28 C0 31 -4 32 -5 30 C0 22 1 10 -3 2Z" fill="#d62d20"/><path d="M-1 1 C0 -4 3 -6 6 -7" stroke="#3d8b37" stroke-width="3" fill="none" stroke-linecap="round"/></g>`,
   },
+  orangehot: {
+    top: 30, faceY: 76,
+    body: `<path d="M60 40 C60 32 62 28 66 24" fill="none" stroke="#6b4a2b" stroke-width="4" stroke-linecap="round"/>
+      <path d="M62 34 C70 24 82 24 88 30 C80 38 70 38 62 34Z" fill="#3f9b4a"/>
+      <circle cx="60" cy="76" r="36" fill="#f59a23"/>
+      <g fill="#e07f12" opacity=".7"><circle cx="40" cy="62" r="1.6"/><circle cx="78" cy="56" r="1.6"/><circle cx="36" cy="88" r="1.6"/><circle cx="84" cy="92" r="1.6"/><circle cx="60" cy="104" r="1.6"/><circle cx="70" cy="48" r="1.4"/></g>
+      <path d="M38 56 C42 50 48 46 54 44" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".4"/>`,
+    extra: `<path d="M44 66 L54 70 M76 66 L66 70" stroke="#4a1a10" stroke-width="3" stroke-linecap="round"/>
+      <g transform="translate(94 72) rotate(20)"><path d="M0 0 C8 4 9 18 2 28 C0 31 -4 32 -5 30 C0 22 1 10 -3 2Z" fill="#d62d20"/><path d="M-1 1 C0 -4 3 -6 6 -7" stroke="#3d8b37" stroke-width="3" fill="none" stroke-linecap="round"/></g>`,
+  },
   saucebottle: {
     top: 10, faceY: 66, lidless: true,
     body: `<path d="M52 12 H68 V30 C68 36 88 42 88 58 V106 C88 111 84 114 79 114 H41 C36 114 32 111 32 106 V58 C32 42 52 36 52 30Z" fill="#e2412b"/>
